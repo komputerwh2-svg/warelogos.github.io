@@ -875,6 +875,203 @@ window.updateStatistikMuat = async function(tglId) {
     }
 };
 
+window.cacheMasterTujuanList = [];
+
+function isDepoAtauStockPoint(item) {
+    const teksGabungan = [
+        item?.tujuan || '',
+        item?.kode || '',
+        item?.inisial || '',
+        item?.kota || ''
+    ].join(' ').toUpperCase();
+
+    return (
+        teksGabungan.includes('DEPO') ||
+        teksGabungan.includes('STOCK POINT') ||
+        /\bSP\b/.test(teksGabungan)
+    );
+}
+
+window.loadMasterTujuanDropdown = async function() {
+    try {
+        let masterObj = null;
+
+        if (window.rtdb) {
+            const snap = await window.rtdb.ref('master_tujuan').once('value');
+            if (snap.exists()) masterObj = snap.val();
+        } else if (typeof firebase !== 'undefined' && firebase.database) {
+            const snap = await firebase.database().ref('master_tujuan').once('value');
+            if (snap.exists()) masterObj = snap.val();
+        }
+
+        if (!masterObj) {
+            const res = await fetch("https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/master_tujuan.json");
+            if (res.ok) {
+                masterObj = await res.json();
+            }
+        }
+
+        if (!masterObj || typeof masterObj !== 'object') return;
+
+        const items = [];
+        Object.keys(masterObj).forEach(key => {
+            const entry = masterObj[key];
+            if (!entry || typeof entry !== 'object') return;
+
+            const kodeTujuan = String(entry.KODE_TUJUAN ?? entry.kode_tujuan ?? '').trim().toUpperCase();
+            const tujuanLengkap = String(entry.TUJUAN ?? entry.tujuan ?? '').trim();
+            const inisial = String(entry.INISIAL ?? entry.inisial ?? '').trim();
+            const kota = String(entry.KOTA ?? entry.kota ?? '').trim();
+
+            const candidate = {
+                kode: kodeTujuan,
+                tujuan: tujuanLengkap || key,
+                inisial,
+                kota
+            };
+
+            // Lewati data Depo / Stock Point karena sudah ditangani di modal FDN Depo/SP
+            if (isDepoAtauStockPoint(candidate)) return;
+
+            if (candidate.kode || candidate.tujuan) {
+                items.push(candidate);
+            }
+        });
+
+        items.sort((a, b) => {
+            const cmpKode = a.kode.localeCompare(b.kode);
+            return cmpKode !== 0 ? cmpKode : a.tujuan.localeCompare(b.tujuan);
+        });
+
+        window.cacheMasterTujuanList = items;
+        window.renderDropdownKodeTujuan('');
+    } catch (err) {
+        console.error("Gagal memuat master_tujuan:", err);
+    }
+};
+
+window.renderDropdownKodeTujuan = function(filterText = '') {
+    const dropEl = document.getElementById('dropdown-kode-tujuan');
+    const inputKode = document.getElementById('input-kode-tujuan');
+    if (!dropEl || !inputKode) return;
+
+    const q = String(filterText || '').trim().toUpperCase();
+    const list = Array.isArray(window.cacheMasterTujuanList) ? window.cacheMasterTujuanList : [];
+
+    const filtered = q
+        ? list.filter(item =>
+            (item.kode && item.kode.toUpperCase().includes(q)) ||
+            (item.tujuan && item.tujuan.toUpperCase().includes(q)) ||
+            (item.inisial && item.inisial.toUpperCase().includes(q))
+          )
+        : list;
+
+    if (filtered.length === 0) {
+        dropEl.innerHTML = `<div class="px-3 py-2 text-slate-400 italic">Tidak ada kode cocok (tetap bisa ketik manual)</div>`;
+        return;
+    }
+
+    dropEl.innerHTML = filtered.slice(0, 40).map(item => `
+        <button type="button"
+            data-kode="${encodeURIComponent(item.kode)}"
+            data-tujuan="${encodeURIComponent(item.tujuan)}"
+            class="w-full text-left px-3 py-2 hover:bg-orange-50 border-b border-slate-100 last:border-b-0 flex flex-col cursor-pointer">
+            <span class="font-black text-orange-600 text-[11px]">${item.kode || '-'}</span>
+            <span class="text-[11px] text-slate-700 font-semibold leading-tight">${item.tujuan}</span>
+        </button>
+    `).join('');
+
+    dropEl.querySelectorAll('button[data-tujuan]').forEach(btn => {
+        btn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            const kodeVal = decodeURIComponent(btn.getAttribute('data-kode') || '');
+            const tujuanVal = decodeURIComponent(btn.getAttribute('data-tujuan') || '');
+            inputKode.value = kodeVal;
+            const inputNama = document.getElementById('input-nama-tujuan');
+            if (inputNama) inputNama.value = tujuanVal;
+            dropEl.classList.add('hidden');
+        });
+    });
+};
+
+window.sinkronNamaTujuanDariKode = function(kodeInputVal) {
+    const inputNama = document.getElementById('input-nama-tujuan');
+    if (!inputNama) return;
+
+    const cleanKode = String(kodeInputVal || '').trim().toUpperCase();
+    if (!cleanKode) {
+        inputNama.value = '';
+        return;
+    }
+
+    const list = (Array.isArray(window.cacheMasterTujuanList) ? window.cacheMasterTujuanList : [])
+        .filter(item => !isDepoAtauStockPoint(item));
+
+    let match = list.find(item => item.kode && item.kode.toUpperCase() === cleanKode);
+
+    if (!match) {
+        match = list.find(item => item.kode && item.kode.toUpperCase().startsWith(cleanKode));
+    }
+
+    if (match && match.tujuan) {
+        inputNama.value = match.tujuan;
+    }
+};
+
+window.initMasterTujuanInput = async function() {
+    const inputKode = document.getElementById('input-kode-tujuan');
+    const dropEl = document.getElementById('dropdown-kode-tujuan');
+
+    if (inputKode && !inputKode.dataset.boundMasterTujuan) {
+        inputKode.dataset.boundMasterTujuan = '1';
+
+        inputKode.addEventListener('focus', () => {
+            if (!window.cacheMasterTujuanList.length) {
+                window.loadMasterTujuanDropdown();
+            }
+            window.renderDropdownKodeTujuan(inputKode.value);
+            if (dropEl) dropEl.classList.remove('hidden');
+        });
+
+        inputKode.addEventListener('input', () => {
+            const pos = inputKode.selectionStart;
+            const upperVal = inputKode.value.toUpperCase();
+            if (inputKode.value !== upperVal) {
+                inputKode.value = upperVal;
+                if (typeof pos === 'number') {
+                    inputKode.setSelectionRange(pos, pos);
+                }
+            }
+            window.renderDropdownKodeTujuan(inputKode.value);
+            if (dropEl) dropEl.classList.remove('hidden');
+            window.sinkronNamaTujuanDariKode(inputKode.value);
+        });
+
+        inputKode.addEventListener('change', () => {
+            window.sinkronNamaTujuanDariKode(inputKode.value);
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!dropEl) return;
+            if (!inputKode.contains(e.target) && !dropEl.contains(e.target)) {
+                dropEl.classList.add('hidden');
+            }
+        });
+    }
+
+    await window.loadMasterTujuanDropdown();
+};
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof window.initMasterTujuanInput === 'function') {
+            window.initMasterTujuanInput();
+        }
+    });
+} else if (typeof window.initMasterTujuanInput === 'function') {
+    window.initMasterTujuanInput();
+}
+
 window.prosesDataBosnet = function() {
     const rawText = document.getElementById('ta-bosnet-input').value.trim();
     const kodeTujuan = document.getElementById('input-kode-tujuan').value.toUpperCase();
@@ -1617,12 +1814,92 @@ window.renderTabelRakGabungan = async function() {
     window.updateJudulRingkasan(tglMuat);
 };
 
-window.prosesOtomatisStok = async function() {
+window.simpanDataRakBlok = async function(options = {}) {
+    const { silent = false, tglStokDipakai = '' } = options;
+    const btn = document.getElementById('btn-simpan-rak-blok');
+    const selectTglMuat = document.getElementById('select-tanggal-muat');
+    const tglMuat = selectTglMuat ? selectTglMuat.value : '';
+    const firestoreDB = window.getFirestore ? window.getFirestore() : window.db;
+
+    if (!tglMuat) {
+        if (!silent && typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Pilih tanggal muat terlebih dahulu!");
+        }
+        return false;
+    }
+
+    if (!firestoreDB) {
+        if (!silent && typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Koneksi Firestore belum siap.");
+        }
+        return false;
+    }
+
+    if (btn && !silent) {
+        btn.disabled = true;
+        btn.innerText = "MENYIMPAN...";
+    }
+
+    const rows = document.querySelectorAll('#tabel-rak-body tr');
+    let dataUntukDisimpan = {};
+
+    rows.forEach(row => {
+        if (!row.cells || row.cells.length < 9) return;
+        const kode = row.cells[0].innerText.trim();
+        if (!kode || kode === "Data tidak ditemukan") return;
+
+        dataUntukDisimpan[kode] = {
+            rak_ambil: row.cells[3].innerText,
+            total_stok: row.cells[4].innerText,
+            sisa_stok: row.cells[5].innerText,
+            plt_krt_sisa: row.cells[6].innerText,
+            ambil_blok: row.cells[7].innerText,
+            exp_blok: row.cells[8].innerText,
+            tgl_stok_acuan: tglStokDipakai || (document.getElementById('select-tanggal-stok-wh3')?.value || ''),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+    });
+
+    try {
+        const docRef = firestoreDB
+            .collection("muat_wh3")
+            .doc(tglMuat)
+            .collection("info_rak_blok")
+            .doc("data_rekap");
+
+        await docRef.set({
+            data_per_item: dataUntukDisimpan,
+            lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        if (!silent && typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Data Rak & Blok berhasil disimpan ke periode muat " + tglMuat);
+        }
+        return true;
+    } catch (error) {
+        console.error("Gagal menyimpan ke Firestore:", error);
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Gagal menyimpan data: " + error.message);
+        }
+        return false;
+    } finally {
+        if (btn && !silent) {
+            btn.disabled = false;
+            btn.innerText = "SIMPAN RAK WH-3 & BLOK";
+        }
+    }
+};
+
+window.prosesOtomatisStok = async function(options = {}) {
+    const { autoSave = true, dariDropdown = false } = options;
     const btn = document.getElementById('btn-proses-otomatis');
-    const tglStok = document.getElementById('select-tanggal-stok-wh3').value;
-    
+    const selectStok = document.getElementById('select-tanggal-stok-wh3');
+    const tglStok = selectStok ? selectStok.value : '';
+
     if (!tglStok) {
-        miuiAlert("Pilih tanggal stok terlebih dahulu!");
+        if (!dariDropdown && typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Pilih tanggal stok terlebih dahulu!");
+        }
         return;
     }
 
@@ -1631,204 +1908,167 @@ window.prosesOtomatisStok = async function() {
         btn.innerText = "MEMPROSES...";
     }
 
-    // 1. Ambil data stok & data stok_blok
-    const [snapshotStok, responseBlok] = await Promise.all([
-        firebase.database().ref('stok_wh3/stokwh3_' + tglStok).once('value'),
-        fetch("https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/stok_blok.json")
-    ]);
-    
-    const dataStok = snapshotStok.val() || {};
-    const dataBlok = await responseBlok.json() || {};
+    try {
+        // 1. Ambil data stok & data stok_blok
+        const [snapshotStok, responseBlok] = await Promise.all([
+            firebase.database().ref('stok_wh3/stokwh3_' + tglStok).once('value'),
+            fetch("https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/stok_blok.json")
+        ]);
 
-    const mapNamaBlok = (nama) => {
-        const n = nama.toUpperCase();
-        if (n.includes('RETUR')) return 'RT';
-        if (n.includes('TEKOMAS')) return 'TK';
-        if (n.includes('18CD')) return 'CD';
-        if (n.includes('18E')) return 'E';
-        if (n.includes('18F')) return 'F';
-        if (n.includes('BLOK H')) return 'H';
-        if (n.includes('PROMOSI')) return 'PR';
-        return nama.replace('BLOK ', '');
-    };
+        const dataStok = snapshotStok.val() || {};
+        const dataBlok = await responseBlok.json() || {};
 
-    // 2. Iterasi tabel
-    const rows = document.querySelectorAll('#tabel-rak-body tr');
-    
-    rows.forEach(row => {
-        const kode = row.cells[0].innerText;
-        const itemStok = dataStok[kode];
+        const mapNamaBlok = (nama) => {
+            const n = nama.toUpperCase();
+            if (n.includes('RETUR')) return 'RT';
+            if (n.includes('TEKOMAS')) return 'TK';
+            if (n.includes('18CD')) return 'CD';
+            if (n.includes('18E')) return 'E';
+            if (n.includes('18F')) return 'F';
+            if (n.includes('BLOK H')) return 'H';
+            if (n.includes('PROMOSI')) return 'PR';
+            return nama.replace('BLOK ', '');
+        };
 
-        if (itemStok) {
-            const master = window.cacheMasterBarang ? window.cacheMasterBarang[kode] : null;
-            const konversi = (master && master.QTY) ? parseInt(master.QTY) : 1;
-            
-            // PERBAIKAN: Hitung total stok dari Beceran + Utuhan
-            const qtyBeceran = parseInt(itemStok.beceran) || 0;
-            const qtyUtuhan = parseInt(itemStok.utuhan) || 0;
-            const totalStok = qtyBeceran + qtyUtuhan;
+        // 2. Iterasi tabel
+        const rows = document.querySelectorAll('#tabel-rak-body tr');
 
-            // C. Format Rak Ambil (Mencocokkan beceran_rak dan beceran_qty_teks dengan presisi)
-            const detail = itemStok.detail_rak || {};
-            const formatRak = (str) => str ? str.replace(/(\d+)([A-Za-z]+)(\d+)/g, "$1 $2 $3").trim() : "";
+        rows.forEach(row => {
+            if (!row.cells || row.cells.length < 9) return;
+            const kode = row.cells[0].innerText.trim();
+            const itemStok = dataStok[kode];
 
-            let rakPartsList = [];
+            if (itemStok) {
+                const master = window.cacheMasterBarang ? window.cacheMasterBarang[kode] : null;
+                const konversi = (master && master.QTY) ? parseInt(master.QTY) : 1;
 
-            if (detail.beceran_rak && detail.beceran_qty_teks) {
-                // Pecah rak dan qty berdasarkan tanda '+'
-                let rakArray = detail.beceran_rak.split('+').map(r => formatRak(r));
-                let qtyArray = detail.beceran_qty_teks.split('+').map(q => q.trim());
+                // Hitung total stok dari Beceran + Utuhan
+                const qtyBeceran = parseInt(itemStok.beceran) || 0;
+                const qtyUtuhan = parseInt(itemStok.utuhan) || 0;
+                const totalStok = qtyBeceran + qtyUtuhan;
 
-                // Gabungkan masing-masing rak dengan kuantitinya
-                for (let i = 0; i < rakArray.length; i++) {
-                    let r = rakArray[i];
-                    let q = qtyArray[i] || "";
-                    if (r && q) {
-                        rakPartsList.push(`${r} = ${q}`);
-                    } else if (r) {
-                        rakPartsList.push(r);
+                // Format Rak Ambil
+                const detail = itemStok.detail_rak || {};
+                const formatRak = (str) => str ? str.replace(/(\d+)([A-Za-z]+)(\d+)/g, "$1 $2 $3").trim() : "";
+
+                let rakPartsList = [];
+
+                if (detail.beceran_rak && detail.beceran_qty_teks) {
+                    let rakArray = detail.beceran_rak.split('+').map(r => formatRak(r));
+                    let qtyArray = detail.beceran_qty_teks.split('+').map(q => q.trim());
+
+                    for (let i = 0; i < rakArray.length; i++) {
+                        let r = rakArray[i];
+                        let q = qtyArray[i] || "";
+                        if (r && q) {
+                            rakPartsList.push(`${r} = ${q}`);
+                        } else if (r) {
+                            rakPartsList.push(r);
+                        }
+                    }
+                } else if (detail.beceran_rak) {
+                    rakPartsList.push(`${formatRak(detail.beceran_rak)} = ${qtyBeceran}`);
+                }
+
+                if (detail.utuhan_rak) {
+                    let utuhanArray = detail.utuhan_rak.split('+').map(u => formatRak(u.trim()));
+                    utuhanArray.forEach(u => {
+                        if (u) rakPartsList.push(u);
+                    });
+                }
+
+                const rakAmbil = rakPartsList.length > 0 ? rakPartsList.join(' + ') : "-";
+
+                // Proses Ambil Blok & Exp Blok
+                let ambilBlokArr = [];
+                let expBlokArr = [];
+
+                Object.keys(dataBlok).forEach(namaBlok => {
+                    if (dataBlok[namaBlok] && dataBlok[namaBlok][kode]) {
+                        const expData = dataBlok[namaBlok][kode];
+                        let blokPlt = 0;
+                        let expDetail = [];
+                        Object.keys(expData).forEach(exp => {
+                            const item = expData[exp];
+                            blokPlt += parseInt(item.plt) || 0;
+                            expDetail.push(`${exp.split('-')[0].substring(0,3).toUpperCase()}-${exp.split('-')[1]}:${item.plt}`);
+                        });
+                        const shortBlok = mapNamaBlok(namaBlok);
+                        ambilBlokArr.push(`${shortBlok}:${blokPlt}`);
+                        expBlokArr.push(`${shortBlok}: [${expDetail.join(' + ')}]`);
+                    }
+                });
+
+                // Update Kekurangan & PLT/KRT
+                const totalMuat = parseInt(row.cells[1].innerText) || 0;
+                const kekurangan = totalStok - totalMuat;
+
+                const absKekurangan = Math.abs(kekurangan);
+                let pltSisa = Math.floor(absKekurangan / konversi);
+                let krtSisa = absKekurangan % konversi;
+
+                if (kekurangan < 0) {
+                    if (pltSisa > 0) {
+                        pltSisa = -pltSisa;
+                    } else {
+                        krtSisa = -krtSisa;
                     }
                 }
-            } else if (detail.beceran_rak) {
-                rakPartsList.push(`${formatRak(detail.beceran_rak)} = ${qtyBeceran}`);
-            }
 
-            // Tangani juga jika ada utuhan_rak
-            if (detail.utuhan_rak) {
-                let utuhanArray = detail.utuhan_rak.split('+').map(u => formatRak(u.trim()));
-                utuhanArray.forEach(u => {
-                    if (u) rakPartsList.push(u);
-                });
-            }
+                // Update tampilan baris tabel
+                row.cells[3].innerText = rakAmbil;
+                row.cells[4].innerText = totalStok;
+                row.cells[5].innerText = kekurangan;
+                row.cells[5].className = `p-3 text-center font-bold ${kekurangan < 0 ? 'text-red-600' : 'text-emerald-600'}`;
 
-            const rakAmbil = rakPartsList.length > 0 ? rakPartsList.join(' + ') : "-";
+                let infoBlok = ambilBlokArr.length > 0 ? ambilBlokArr.join(' | ') : 'KOSONG!';
+                let infoExp = expBlokArr.length > 0 ? expBlokArr.join(' | ') : '-';
 
-            // F. PROSES AMBIL BLOK & EXP BLOK (Sama seperti sebelumnya)
-            let ambilBlokArr = [];
-            let expBlokArr = [];
-
-            Object.keys(dataBlok).forEach(namaBlok => {
-                if (dataBlok[namaBlok][kode]) {
-                    const expData = dataBlok[namaBlok][kode];
-                    let blokPlt = 0;
-                    let expDetail = [];
-                    Object.keys(expData).forEach(exp => {
-                        const item = expData[exp];
-                        blokPlt += parseInt(item.plt) || 0;
-                        expDetail.push(`${exp.split('-')[0].substring(0,3).toUpperCase()}-${exp.split('-')[1]}:${item.plt}`);
-                    });
-                    const shortBlok = mapNamaBlok(namaBlok);
-                    ambilBlokArr.push(`${shortBlok}:${blokPlt}`);
-                    expBlokArr.push(`${shortBlok}: [${expDetail.join(' + ')}]`);
-                }
-            });
-
-            // E. Update Kekurangan & PLT/KRT
-            const totalMuat = parseInt(row.cells[1].innerText) || 0;
-            const kekurangan = totalStok - totalMuat;
-            
-            // Perbaikan Logika PLT | KRT agar akurat untuk angka negatif
-            const absKekurangan = Math.abs(kekurangan);
-            let pltSisa = Math.floor(absKekurangan / konversi);
-            let krtSisa = absKekurangan % konversi;
-
-            // Jika aslinya kekurangan (negatif), kita beri tanda negatif pada PLT 
-            // atau pada KRT jika PLT-nya adalah 0
-            if (kekurangan < 0) {
-                if (pltSisa > 0) {
-                    pltSisa = -pltSisa;
+                if (kekurangan < 0) {
+                    row.cells[7].innerHTML = `<span class="text-red-600 font-black animate-pulse">AMBIL [ ${infoBlok} ]</span>`;
+                    row.cells[8].innerHTML = `<span class="text-gray-600 font-black">${infoExp}</span>`;
+                } else if (kekurangan < konversi) {
+                    row.cells[7].innerText = ambilBlokArr.length > 0 ? `AMBIL [ ${infoBlok} ]` : '-';
+                    row.cells[8].innerText = infoExp;
                 } else {
-                    krtSisa = -krtSisa;
+                    row.cells[7].innerText = '-';
+                    row.cells[8].innerText = '-';
                 }
+
+                row.cells[6].innerHTML = `<span class="font-black ${kekurangan < 0 ? 'text-red-600' : 'text-emerald-600'}">${pltSisa}</span> | <span class="font-black text-rose-600">${Math.abs(krtSisa)}</span>`;
             }
-
-            // D. Update tampilan baris tabel
-            row.cells[3].innerText = rakAmbil;
-            row.cells[4].innerText = totalStok;
-            row.cells[5].innerText = kekurangan;
-            row.cells[5].className = `p-3 text-center font-bold ${kekurangan < 0 ? 'text-red-600' : 'text-emerald-600'}`;
-            
-            // LOGIKA TAMPILAN AMBIL BLOK
-            let infoBlok = ambilBlokArr.length > 0 ? ambilBlokArr.join(' | ') : 'KOSONG!';
-            let infoExp = expBlokArr.length > 0 ? expBlokArr.join(' | ') : '-';
-            let tampilanBlok = '-';
-
-            if (kekurangan < 0) {
-                // KONDISI 1: Stok Kurang (Negatif) - Tampilkan dengan highlight
-                row.cells[7].innerHTML = `<span class="text-red-600 font-black animate-pulse">AMBIL [ ${infoBlok} ]</span>`;
-                row.cells[8].innerHTML = `<span class="text-gray-600 font-black">${infoExp}</span>`;
-            } else if (kekurangan < konversi) {
-                // KONDISI 2: Stok cukup TAPI sisa kurang dari 1 palet - Tampilkan normal
-                row.cells[7].innerText = ambilBlokArr.length > 0 ? `AMBIL [ ${infoBlok} ]` : '-';
-                row.cells[8].innerText = infoExp;
-            } else {
-                // KONDISI 3: Stok cukup & sisa >= 1 palet - Sembunyikan
-                row.cells[7].innerText = '-';
-                row.cells[8].innerText = '-';
-            }
-
-            // Update UI PLT | KRT
-            row.cells[6].innerHTML = `<span class="font-black ${kekurangan < 0 ? 'text-red-600' : 'text-emerald-600'}">${pltSisa}</span> | <span class="font-black text-rose-600">${Math.abs(krtSisa)}</span>`;
-            window.miuiAlert(`Data Rak & Blok Berhasil Disimpan`);
-        }
-    });
-
-    if (btn) {
-        btn.disabled = false;
-        btn.innerText = "PROSES RAK & BLOK";
-    }
-};
-
-
-window.simpanDataRakBlok = async function() {
-    const btn = document.getElementById('btn-simpan-rak-blok');
-    const tglMuat = document.getElementById('select-tanggal-muat').value; // Menggunakan tanggal muat sebagai acuan utama
-    const firestoreDB = window.db; 
-    
-    if (!tglMuat) {
-        miuiAlert("Pilih tanggal muat terlebih dahulu!");
-        return;
-    }
-
-    btn.disabled = true;
-    btn.innerText = "MENYIMPAN...";
-
-    // 1. Mengambil data dari tabel
-    const rows = document.querySelectorAll('#tabel-rak-body tr');
-    let dataUntukDisimpan = {};
-
-    rows.forEach(row => {
-        const kode = row.cells[0].innerText;
-        dataUntukDisimpan[kode] = {
-            rak_ambil: row.cells[3].innerText,
-            total_stok: row.cells[4].innerText,
-            sisa_stok: row.cells[5].innerText,
-            plt_krt_sisa: row.cells[6].innerText,
-            ambil_blok: row.cells[7].innerText,
-            exp_blok: row.cells[8].innerText,
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        };
-    });
-
-    try {
-        // 2. Menyimpan ke Firestore
-        // Struktur: muat_wh3 -> [tglMuat] -> info_rak_blok -> data
-        const docRef = firestoreDB.collection("muat_wh3").doc(tglMuat).collection("info_rak_blok").doc("data_rekap");
-        
-        await docRef.set({
-            data_per_item: dataUntukDisimpan,
-            lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        miuiAlert("Data Rak & Blok berhasil disimpan ke periode muat " + tglMuat);
+        // 3. Langsung simpan otomatis ke Firestore setelah selesai mengambil & memperbarui tabel
+        if (autoSave) {
+            const tersimpan = await window.simpanDataRakBlok({ silent: true, tglStokDipakai: tglStok });
+            if (tersimpan && typeof window.miuiAlert === 'function') {
+                window.miuiAlert(`Rak & Blok stok ${tglStok} berhasil diproses dan langsung tersimpan otomatis.`);
+            }
+        } else if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Data Rak & Blok berhasil diproses.");
+        }
     } catch (error) {
-        console.error("Gagal menyimpan ke Firestore:", error);
-        miuiAlert("Gagal menyimpan data: " + error.message);
+        console.error("Gagal memproses otomatis stok:", error);
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Gagal memproses Rak & Blok: " + error.message);
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerText = "PROSES RAK & BLOK";
+        }
     }
-
-    btn.disabled = false;
-    btn.innerText = "SIMPAN RAK WH-3 & BLOK";
 };
+
+// Pasang listener otomatis saat tanggal stok dipilih di dropdown (aman meski di-bind berulang)
+document.addEventListener('change', (event) => {
+    if (event.target && event.target.id === 'select-tanggal-stok-wh3') {
+        if (event.target.value && typeof window.prosesOtomatisStok === 'function') {
+            window.prosesOtomatisStok({ autoSave: true, dariDropdown: true });
+        }
+    }
+});
 
 
 window.bukaModalAmbil = function() {
@@ -2936,14 +3176,18 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
 };
 
 window.cetakDokumenVersi2 = async function(tglMuat) {
-    // 1. Ambil Judul dan Tabel Utama dari Layar
+    // 1. Ambil Judul dan Tabel Utama dari Layar (hindari menyapu tabel di dalam modal FDN / tabel rak)
     const elJudul = document.getElementById('judul-ringkasan');
-    const judul = elJudul ? elJudul.innerText : "DATA MUAT"; 
-    
-    const theadContent = document.querySelector('table thead') ? document.querySelector('table thead').innerHTML : '';
-    const rows = document.querySelectorAll('table tbody tr');
+    const judul = elJudul ? elJudul.innerText : "DATA MUAT";
 
-    // --- TAMBAHKAN HELPER INI ---
+    const tbodyUtama = document.getElementById('tabel-matriks-body');
+    const tabelUtama = tbodyUtama ? tbodyUtama.closest('table') : document.querySelector('table');
+    const theadContent = tabelUtama && tabelUtama.querySelector('thead')
+        ? tabelUtama.querySelector('thead').innerHTML
+        : '';
+    const rows = tbodyUtama ? tbodyUtama.querySelectorAll('tr') : [];
+
+    // --- HELPER INISIAL KODE ---
     const getInisialKode = (kodeAsli) => {
         if (!window.cacheMasterBarang) return kodeAsli;
         const clean = kodeAsli.trim().toUpperCase();
@@ -2954,27 +3198,29 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
         }
         return kodeAsli;
     };
-    // ----------------------------
-    
+
     let rowsUtamaHtml = '';
     rows.forEach(row => {
+        // Lewati jika baris berada di dalam modal atau bukan baris data karton
+        if (row.closest('#miui-modal-mutasi-depo') || row.closest('#modal-ambil-blok-custom')) return;
+
         const selTotal = row.cells[row.cells.length - 2]?.innerText.trim();
-        if (selTotal !== "" && selTotal !== "-" && !isNaN(selTotal)) {
-            // --- UBAH MENJADI CLONE DAN GANTI TEKS KODE MENJADI INISIAL ---
+        const isBeceranRow = row.cells[row.cells.length - 1]?.innerText.trim() === "BECERAN";
+
+        if (!isBeceranRow && selTotal !== "" && selTotal !== "-" && !isNaN(selTotal)) {
             let clonedRow = row.cloneNode(true);
             if (clonedRow.cells.length > 0) {
-                const cellKode = clonedRow.cells[0]; // Kolom KODE BARANG
+                const cellKode = clonedRow.cells[0];
                 const kodeLengkap = cellKode.innerText.trim();
                 cellKode.innerText = getInisialKode(kodeLengkap);
             }
             rowsUtamaHtml += `<tr>${clonedRow.innerHTML}</tr>`;
-            // -------------------------------------------------------------
         }
     });
 
     // 2. Definisi Logika Sorting (Sesuai renderTabelRakGabungan)
     const polaUtama = ["CRR", "CRR EA", "THR EA", "THR", "MRMR", "MRR", "MJR HJ", "MJR", "MOB4A", "MOR2A EA", "MOR2A EB", "MOR2A", "MP", "PDR", "MTR3A", "PR-PKT", "PR-CUP", "MRSR", "LTGR", "MTGR", "MEB", "MOL", "MRL", "MTL", "ISEL"];
-    
+
     const getSortScore = (kode) => {
         let k = kode.toUpperCase();
         for (let i = 0; i < polaUtama.length; i++) {
@@ -2988,7 +3234,7 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
         }
         return 999;
     };
-    
+
     const getVarianScore = (kode) => {
         let k = kode.toUpperCase();
         if (k.includes("ZC")) return 1;
@@ -3000,7 +3246,7 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
         if (k.includes("GTG")) return 7;
         return 0;
     };
-    
+
     const getAngkaAkhir = (kode) => {
         const match = kode.match(/\d+/g);
         return match ? (parseInt(match.join('').slice(-4)) || 999) : 999;
@@ -3016,8 +3262,7 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
 
             if (docSnap.exists) {
                 const dataPerItem = docSnap.data().data_per_item || {};
-                
-                // Urutkan kode barang menggunakan fungsi sorting yang sama
+
                 const sortedCodes = Object.keys(dataPerItem).sort((a, b) => {
                     const scoreA1 = getSortScore(a), scoreB1 = getSortScore(b);
                     if (scoreA1 !== scoreB1) return scoreA1 - scoreB1;
@@ -3026,12 +3271,10 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
                     return getAngkaAkhir(a) - getAngkaAkhir(b);
                 });
 
-                // Loop setiap kode barang yang sudah terurut
                 sortedCodes.forEach(kode => {
                     const itemData = dataPerItem[kode];
                     const rakAmbil = itemData.rak_ambil || '-';
 
-                    // Hanya tampilkan jika rak ambil tidak kosong / bukan strip
                     if (rakAmbil && rakAmbil !== "-" && rakAmbil !== "") {
                         rowsRakHtml += `
                             <tr>
@@ -3047,7 +3290,6 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
         console.error("Gagal mengambil data rak dari Firestore:", error);
     }
 
-    // Fallback jika data kosong
     if (!rowsRakHtml) {
         rowsRakHtml = '<tr><td colspan="2" style="text-align: center;">Data lokasi rak tidak tersedia</td></tr>';
     }
@@ -3059,11 +3301,10 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
         <style>
             @page { size: 215mm 330mm portrait; margin: 20mm 1mm 1mm 1mm; }
             body { font-family: 'Century Gothic', sans-serif; font-size: 10pt; margin: 0; padding: 0; }
-            
-            /* Tabel Utama di Atas */
+
             table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; }
             th, td { border: 1px solid #000; padding: 2px 3px; text-align: center; font-family: 'Century Gothic', sans-serif; font-size: 10pt; }
-            
+
             table td:first-child {
                 font-weight: bold;
                 text-align: left;
@@ -3072,8 +3313,7 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
             }
 
             .judul-tabel { font-weight: bold; font-size: 13pt; text-align: center; margin-bottom: 6px; }
-            
-            /* Bagian Bawah: Tabel Lokasi Rak */
+
             .section-title {
                 font-weight: bold;
                 font-size: 10pt;
@@ -3103,11 +3343,9 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
     </head>
     <body>
         <div class="judul-tabel">DAFTAR MUAT WH-3 & ${judul}</div>
-        
-        <!-- Tabel Utama -->
+
         <table><thead>${theadContent}</thead><tbody>${rowsUtamaHtml}</tbody></table>
-        
-        <!-- Tabel Lokasi Rak di Bawah (Sudah Terurut) -->
+
         <div class="section-title">LOKASI RAK AMBIL:</div>
         <table class="tabel-rak">
             <thead>
@@ -3173,7 +3411,6 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
         } catch (e) {
             miuiAlert("Gagal cetak: " + e.message);
         }
-  
 };
 
 
@@ -3188,10 +3425,16 @@ window.bukaModalMutasiDepoSp = async function() {
         const modalHtml = `
         <div id="miui-modal-mutasi-depo" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 9999; justify-content: center; align-items: center; font-family: 'Century Gothic', Arial, sans-serif;">
             <div style="background: #ffffff; width: 720px; max-height: 85vh; border-radius: 8px; box-shadow: 0 4px 25px rgba(0,0,0,0.2); overflow: hidden; display: flex; flex-direction: column; animation: miuiScaleUp 0.2s ease-in-out;">
-                <!-- Header MIUI v5 Orange -->
-                <div style="background-color: #ff9800; color: #1e293b; padding: 12px 16px; font-weight: 900; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ff9800;">
-                    <span>📦 Data Mutasi FDN Depo/SP</span>
-                    <button type="button" onclick="tutupModalMutasiDepo()" style="background: none; border: none; color: #1e293b; font-size: 16px; cursor: pointer; font-weight: bold;">&times;</button>
+                <!-- Header Dark Gradient -->
+                <div style="background: linear-gradient(to bottom, #323232, #202020); color: #ffffff; padding: 12px 16px; font-weight: 500; font-size: 13px; letter-spacing: 0.4px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #151515;">
+                    <span style="display: flex; align-items: center; gap: 8px; color: #ffffff;">
+                        <i class="fa-solid fa-boxes-stacked" style="color: #fb923c; font-size: 12px;"></i>
+                        <span>Data Mutasi FDN Depo/SP</span>
+                    </span>
+                    <button type="button" onclick="tutupModalMutasiDepo()"
+                        onmouseover="this.style.color='#f87171'"
+                        onmouseout="this.style.color='#ffffff'"
+                        style="background: none; border: none; color: #ffffff; font-size: 18px; line-height: 1; cursor: pointer; font-weight: bold; padding: 0 2px; transition: color 0.15s ease;">✕</button>
                 </div>
                 
                 <!-- Filter Bulan & Tanggal Muat -->
