@@ -2867,9 +2867,15 @@ window.cetakSemuaVersi = async function() {
 };
 
 window.cetakDokumenVersi1 = async function(tglMuat) {
-    const judul = document.getElementById('judul-ringkasan').innerText;
-    const theadContent = document.querySelector('table thead').innerHTML;
-    const rows = document.querySelectorAll('table tbody tr');
+    const elJudul = document.getElementById('judul-ringkasan');
+    const judul = elJudul ? elJudul.innerText : "DATA MUAT";
+
+    const tbodyUtama = document.getElementById('tabel-matriks-body');
+    const tabelUtama = tbodyUtama ? tbodyUtama.closest('table') : document.querySelector('table');
+    const theadContent = tabelUtama && tabelUtama.querySelector('thead')
+        ? tabelUtama.querySelector('thead').innerHTML
+        : '';
+    const rows = tbodyUtama ? tbodyUtama.querySelectorAll('tr') : [];
 
     // --- HELPER INISIAL KODE ---
     const getInisialKode = (kodeAsli) => {
@@ -2882,9 +2888,11 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
         }
         return kodeAsli;
     };
-    
+
     let rowsUtamaHtml = '';
     rows.forEach(row => {
+        if (row.closest('#miui-modal-mutasi-depo') || row.closest('#modal-ambil-blok-custom')) return;
+
         const selTotal = row.cells[row.cells.length - 2]?.innerText.trim();
         const isBeceranRow = row.cells[row.cells.length - 1]?.innerText.trim() === "BECERAN";
 
@@ -2892,7 +2900,7 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
         if (!isBeceranRow && selTotal !== "" && selTotal !== "-" && !isNaN(selTotal)) {
             let clonedRow = row.cloneNode(true);
             if (clonedRow.cells.length > 0) {
-                const cellKode = clonedRow.cells[0]; 
+                const cellKode = clonedRow.cells[0];
                 const kodeLengkap = cellKode.innerText.trim();
                 cellKode.innerText = getInisialKode(kodeLengkap);
             }
@@ -2905,7 +2913,7 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
     try {
         const inputTglCetak = document.getElementById('select-tanggal-muat');
         const tglMuatCetak = inputTglCetak ? inputTglCetak.value : "";
-        
+
         if (tglMuatCetak) {
             const dbCetak = firebase.firestore();
             const snapshotTujuan = await dbCetak.collection("muat_wh3").doc(tglMuatCetak).collection("datatujuan").get();
@@ -2944,7 +2952,7 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
     // AMBIL DAN PROSES DATA DARI PANEL (KIRI)
     const panelRaw = document.getElementById('panel-kebutuhan-referensi').innerText;
     const lines = panelRaw.split('\n');
-    
+
     let cleanData = 'AMBIL     | PLT | LOKASI BLOK\n';
     cleanData += '------------------------------------------------\n';
 
@@ -2953,15 +2961,15 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
             const parts = lines[i].split('|');
             const kode = parts[0].trim();
             const plt = parts[1].replace('Perlu Ambil:', '').replace('PLT', '').trim();
-            
+
             let cleanDetail = (lines[i+1] || '').replace('AMBIL', '').trim();
-            
+
             let nextLine = (lines[i+2] || '').trim();
             if (nextLine && !nextLine.includes(' | [') && !nextLine.includes('Perlu Ambil:')) {
                 cleanDetail += ' ' + nextLine;
-                i++; 
+                i++;
             }
-            
+
             const expSplitIndex = cleanDetail.indexOf(' | [');
             if (expSplitIndex !== -1) {
                 cleanDetail = cleanDetail.substring(0, expSplitIndex).trim();
@@ -2973,7 +2981,7 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
             }
 
             cleanData += `${kode.padEnd(9)} | ${plt.padEnd(3)} | ${cleanDetail}\n`;
-            i++; 
+            i++;
         }
     }
 
@@ -2985,11 +2993,11 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
         if (tglMuatCetak) {
             const dbCetak = firebase.firestore();
             const docRefCetak = await dbCetak.collection('muat_wh3').doc(tglMuatCetak).collection('alokasi_ambil').doc("muat_" + tglMuatCetak).get();
-            
+
             if (docRefCetak.exists) {
                 const docDataCetak = docRefCetak.data();
                 const dataFirestoreCetak = docDataCetak.data || (Array.isArray(docDataCetak) ? docDataCetak : []);
-                
+
                 let teksRingkasanGabungan = '';
                 dataFirestoreCetak.forEach(group => {
                     teksRingkasanGabungan += `<u><b>${group.blok} = ${group.total_plt} PLT</b></u>\n`;
@@ -2998,7 +3006,7 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
                             teksRingkasanGabungan += `${det}\n`;
                         });
                     }
-                    teksRingkasanGabungan += '\n'; 
+                    teksRingkasanGabungan += '\n';
                 });
                 ringkasanHtml = teksRingkasanGabungan.trim();
             }
@@ -3023,10 +3031,10 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
         <style>
             @page { size: 215mm 330mm portrait; margin: 20mm 1mm 1mm 1mm; }
             body { font-family: 'Century Gothic', sans-serif; font-size: 10pt; margin: 0; padding: 0; }
-            
+
             table { width: 100%; border-collapse: collapse; margin-bottom: 6px; table-layout: fixed; }
             th, td { border: 1px solid #000; padding: 2px 3px; text-align: center; font-family: 'Century Gothic', sans-serif; font-size: 10pt; }
-            
+
             table td:first-child {
                 font-weight: bold;
                 text-align: left;
@@ -3035,7 +3043,7 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
             }
 
             .judul-tabel { font-weight: bold; font-size: 13pt; text-align: center; margin-bottom: 6px; }
-            
+
             .box-catatan-beceran {
                 border: 1px solid #000;
                 padding: 5px 8px;
@@ -3068,14 +3076,14 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
                 padding-left: 10px;
                 min-width: 0;
             }
-            
+
             .wrapper-kanan-pas {
                 display: flex;
                 flex-direction: column;
                 align-self: flex-start;
                 width: 100%;
             }
-            
+
             .section-title {
                 font-weight: bold;
                 font-size: 10pt;
@@ -3083,12 +3091,12 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
                 margin-bottom: 4px;
             }
 
-            .info-blok { 
-                font-family: 'Courier New', monospace; 
-                white-space: pre-wrap; 
+            .info-blok {
+                font-family: 'Courier New', monospace;
+                white-space: pre-wrap;
                 word-break: break-word;
                 overflow-wrap: break-word;
-                font-size: 10pt; 
+                font-size: 10pt;
                 line-height: 1.2;
             }
 
@@ -3099,7 +3107,7 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
                 overflow-wrap: break-word;
                 font-size: 10pt;
                 line-height: 1.2;
-                margin: 0; 
+                margin: 0;
                 padding: 0;
                 text-align: left;
             }
@@ -3108,7 +3116,7 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
     <body>
         <div class="judul-tabel">DAFTAR MUAT WH-3 & ${judul}</div>
         <table><thead>${theadContent}</thead><tbody>${rowsUtamaHtml}</tbody></table>
-        
+
         ${catatanBeceranList.length > 0 ? `
         <div class="box-catatan-beceran">
             <div class="box-catatan-title">CATATAN MUATAN BECERAN:</div>
@@ -3126,7 +3134,7 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
                 <div class="wrapper-kanan-pas">
                     <div class="section-title">RINGKASAN AMBIL BLOK:</div>
                     <div class="info-ringkasan">${ringkasanHtml}</div>
-                    
+
                     <div style="margin-top: 2px; font-weight: bold; font-size: 11pt; border-top: 1px solid #000; padding-top: 2px; font-family: 'Courier New', monospace; text-align: left;">
                         TOTAL AMBIL: ${grandTotalText}
                     </div>
@@ -3136,39 +3144,35 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
     </body>
     </html>`;
 
-    //const win = window.open("", "_blank");
-	//win.document.write(finalHtml);
-	//win.document.close();
-
     // Kirim ke Print Server (Versi Dokumen v1)
     try {
         const now = new Date();
         const daftarHari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
         const hari = daftarHari[now.getDay()];
-        
+
         const tgl = String(now.getDate()).padStart(2, '0');
         const bln = String(now.getMonth() + 1).padStart(2, '0');
         const thn = now.getFullYear();
         const jam = String(now.getHours()).padStart(2, '0');
         const menit = String(now.getMinutes()).padStart(2, '0');
         const detik = String(now.getSeconds()).padStart(2, '0');
-        
+
         const formatWaktuLengkap = `${hari} / ${tgl}-${bln}-${thn} / ${jam}.${menit}.${detik}`;
         const judulTugas = "Cetak Dokumen v1";
         const safeKeyName = `Cetak_Dokumen_v1_${tgl}-${bln}-${thn}_${jam}-${menit}-${detik}`;
 
         await fetch(`https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/print_jobs/${safeKeyName}.json`, {
             method: 'PUT',
-            body: JSON.stringify({ 
+            body: JSON.stringify({
                 judul: judulTugas,
                 waktu_teks: formatWaktuLengkap,
-                html: finalHtml, 
+                html: finalHtml,
                 status: 'PENDING',
-                timestamp: Date.now() 
+                timestamp: Date.now()
             }),
             headers: { 'Content-Type': 'application/json' }
         });
-        
+
         miuiAlert("Perintah cetak dokumen v1 dikirim.");
     } catch (e) {
         miuiAlert("Gagal cetak: " + e.message);
