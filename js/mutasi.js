@@ -2476,7 +2476,6 @@ window.filterWmsReportData = filterWmsReportData;
 window.tambahItemMutasiList = tambahItemMutasiList;
 
 
-// 1. Fungsi untuk membuka Modal Popup MIUI v5 saat tombol Cetak / Arsip diklik
 window.bukaModalCetakArsip = function() {
     const tglMuat = document.getElementById('input-tgl-muat')?.value;
     if (!tglMuat) {
@@ -2489,54 +2488,72 @@ window.bukaModalCetakArsip = function() {
     }
 
     let modalEl = document.getElementById('miui-modal-cetak-arsip');
-    if (!modalEl) {
-        const modalHtml = `
-        <div id="miui-modal-cetak-arsip" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 9999; justify-content: center; align-items: center; font-family: 'Century Gothic', Arial, sans-serif;">
-            <div style="background: #ffffff; width: 320px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); overflow: hidden; animation: miuiScaleUp 0.2s ease-in-out;">
-                <!-- Header MIUI v5 -->
-                <div style="background-color: #ff9800; color: #1e293b; padding: 12px 16px; font-weight: 900; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0;">
-                    🖨️ Pengaturan Cetak Arsip Mutasi
-                </div>
-                <!-- Body Content -->
-                <div style="padding: 16px;">
-                    <label for="input-jumlah-copy-v2" style="display: block; font-size: 11px; font-weight: bold; color: #334155; margin-bottom: 6px; text-transform: uppercase;">
-                        Masukkan Jumlah Salinan Cetak Rak:
-                    </label>
-                    <input type="number" id="input-jumlah-copy-v2" value="2" min="1" max="10" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; color: #060606; font-weight: bold; box-sizing: border-box; outline: none; text-align: center;" />
-                    <div style="font-size: 10px; color: #64748b; margin-top: 6px;">
-                        Sistem akan mengunduh Excel Arsip, mencetak 1x Rekap Mutasi (Versi 1), dan Detail Rak (Versi 2) sesuai jumlah copy.
-                    </div>
-                </div>
-                <!-- Footer Buttons (Di dalam Modal Pengaturan Cetak Arsip) -->
-                <div style="background-color: #f8fafc; padding: 10px 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #e2e8f0;">
-                    <button type="button" onclick="tutupModalCetakArsip()" style="background-color: #e2e8f0; color: #334155; border: none; padding: 6px 12px; border-radius: 4px; font-size: 10px; font-weight: bold; cursor: pointer; text-transform: uppercase;">
-                        🚫 Batal
-                    </button>
-                    
-                    <!-- TOMBOL BARU: Cetak Khusus Data Tambahan dari dalam Modal -->
-                    <button type="button" onclick="cetakLaporanVersi2Tambahan()" style="background-color: #d97706; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; font-size: 10px; font-weight: 900; cursor: pointer; text-transform: uppercase; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
-                        🖨️ Cetak Tambahan
-                    </button>
-
-                    <button type="button" onclick="eksekusiCetakArsipDariModal()" style="background-color: #ff9800; color: #1e293b; border: none; padding: 6px 14px; border-radius: 4px; font-size: 10px; font-weight: 900; cursor: pointer; text-transform: uppercase; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
-                        🖨️ Cetak Sekarang
-                    </button>
-                </div>
-            </div>
-        </div>
-        <style>
-            @keyframes miuiScaleUp {
-                from { transform: scale(0.9); opacity: 0; }
-                to { transform: scale(1); opacity: 1; }
-            }
-        </style>`;
-        document.body.insertAdjacentHTML('beforeend', modalHtml);
-        modalEl = document.getElementById('miui-modal-cetak-arsip');
+    if (modalEl) {
+        modalEl.remove();
     }
 
-    modalEl.style.display = 'flex';
-    document.getElementById('input-jumlah-copy-v2').value = '2';    
-    document.getElementById('input-jumlah-copy-v2').focus();
+    const modalHtml = `
+    <div id="miui-modal-cetak-arsip" style="display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.55); z-index: 9999; justify-content: center; align-items: center; font-family: 'Century Gothic', Arial, sans-serif;">
+        <div style="background: #ffffff; width: 520px; max-width: 95vw; border-radius: 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.25); overflow: hidden; animation: miuiScaleUp 0.2s ease-in-out;">
+            <!-- Header Dark Gradient -->
+            <div style="background: linear-gradient(to bottom, #323232, #202020); color: #ffffff; padding: 12px 16px; font-weight: 600; font-size: 12px; letter-spacing: 0.4px; border-bottom: 1px solid #151515; display: flex; justify-content: space-between; align-items: center;">
+                <span>🖨️ Pengaturan Cetak Arsip Mutasi</span>
+                <button type="button" onclick="tutupModalCetakArsip()"
+                    onmouseover="this.style.color='#f87171'"
+                    onmouseout="this.style.color='#ffffff'"
+                    style="background: none; border: none; color: #ffffff; font-size: 16px; line-height: 1; cursor: pointer; font-weight: bold; padding: 0 2px;">✕</button>
+            </div>
+
+            <!-- Body Content -->
+            <div style="padding: 16px;">
+                <!-- 3 Tombol Besar Sejajar ke Kanan -->
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+                    <button type="button" onclick="cetakMutasiDanRak()"
+                        style="padding: 14px 10px; background-color: #ff9800; color: #1e293b; border: none; border-radius: 6px; font-size: 11px; font-weight: 900; text-transform: uppercase; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.12); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center;">
+                        <span style="font-size: 16px;">🖨️</span>
+                        <span>Cetak Mutasi & Rak</span>
+                    </button>
+
+                    <button type="button" onclick="hanyaCetakRekapMutasi()"
+                        style="padding: 14px 10px; background-color: #02c723; color: #1e293b; border: none; border-radius: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.12); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center;">
+                        <span style="font-size: 16px;">📄</span>
+                        <span>Hanya Cetak Rekap Mutasi</span>
+                    </button>
+
+                    <button type="button" onclick="hanyaCetakRakMutasi()"
+                        style="padding: 14px 10px; background-color: #40e134; color: #1e293b; border: none; border-radius: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.12); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center;">
+                        <span style="font-size: 16px;">📦</span>
+                        <span>Hanya Cetak Rak Mutasi</span>
+                    </button>
+                </div>
+
+                <!-- Keterangan Cara Cetak di Bawah Tombol -->
+                <div style="margin-top: 14px; padding: 10px 12px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 10px; color: #475569; line-height: 1.55;">
+                    <div style="font-weight: 800; color: #1e293b; margin-bottom: 4px; text-transform: uppercase;">Keterangan Cara Cetak:</div>
+                    <div>• <b>Cetak Mutasi & Rak</b>: Mencetak Versi 1 dan Versi 2 secara berurutan melalui dialog cetak browser.</div>
+                    <div>• <b>Hanya Cetak Rekap Mutasi</b>: Hanya mencetak Versi 1 (form/rekap mutasi).</div>
+                    <div>• <b>Hanya Cetak Rak Mutasi</b>: Hanya mencetak Versi 2 (detail pengambilan rak mutasi).</div>
+                    <div>• Jumlah salinan (<i>copies</i>) dapat diatur langsung pada jendela dialog cetak browser.</div>
+                </div>
+            </div>
+
+            <!-- Footer Batal -->
+            <div style="background-color: #f8fafc; padding: 10px 16px; display: flex; justify-content: flex-end; border-top: 1px solid #e2e8f0;">
+                <button type="button" onclick="tutupModalCetakArsip()"
+                    style="background-color: #e2e8f0; color: #334155; border: none; padding: 7px 14px; border-radius: 5px; font-size: 10px; font-weight: bold; cursor: pointer; text-transform: uppercase;">
+                    Batal
+                </button>
+            </div>
+        </div>
+    </div>
+    <style>
+        @keyframes miuiScaleUp {
+            from { transform: scale(0.92); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+    </style>`;
+
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
 };
 
 window.tutupModalCetakArsip = function() {
@@ -2546,93 +2563,102 @@ window.tutupModalCetakArsip = function() {
     }
 };
 
-window.eksekusiCetakArsipDariModal = function() {
-    const jmlInput = document.getElementById('input-jumlah-copy-v2');
-    let jumlahCopy = parseInt(jmlInput?.value || 1);
-    if (isNaN(jumlahCopy) || jumlahCopy < 1) {
-        jumlahCopy = 1;
-    }
-
-    tutupModalCetakArsip();
-    
-    // Panggil fungsi utama cetakArsipMutasi dengan membawa parameter jumlah copy Versi 2
-    window.cetakArsipMutasi(jumlahCopy);
-};
-
-
-// 2. Fungsi Utama Cetak Arsip Mutasi dengan Ekspor Excel di awal & Loop Versi 2
-window.cetakArsipMutasi = async function(jumlahCopyV2 = 1) {
+// Helper validasi tanggal muat & tutup modal
+function siapkanAksiCetakMutasi() {
     const tglMuat = document.getElementById('input-tgl-muat')?.value;
-    
     if (!tglMuat) {
-        if (typeof window.miuiAlert === 'function') window.miuiAlert("Pilih tanggal muat terlebih dahulu!");
-        else alert("Pilih tanggal muat terlebih dahulu!");
-        return;
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Pilih tanggal muat terlebih dahulu!");
+        } else {
+            alert("Pilih tanggal muat terlebih dahulu!");
+        }
+        return null;
     }
 
-    // Total langkah: 1 (Ekspor Excel) + 1 (Versi 1) + jumlahCopyV2 (Versi 2)
-    const totalStep = 2 + jumlahCopyV2;
-    let currentStep = 0;
-
-    if (typeof window.showCetakProgress === 'function') {
-        window.showCetakProgress(`Menyiapkan Dokumen Cetak & Arsip (0/${totalStep})...`);
+    if (typeof tutupModalCetakArsip === 'function') {
+        tutupModalCetakArsip();
     } else {
-        console.warn("Fungsi showCetakProgress belum terdaftar di window!");
+        const modalEl = document.getElementById('miui-modal-cetak-arsip');
+        if (modalEl) modalEl.style.display = 'none';
     }
+
+    return tglMuat;
+}
+
+// 1. Tombol "CETAK MUTASI & RAK" -> Memanggil cetakLaporanVersi1 & cetakLaporanVersi2
+window.cetakMutasiDanRak = async function() {
+    const tglMuat = siapkanAksiCetakMutasi();
+    if (!tglMuat) return;
 
     try {
-        // Step 1: Ekspor & Unduh File Excel (.xls) dengan Sheet MUTASI & RAK terlebih dahulu
-        currentStep++;
-        if (window.showCetakProgress) {
-            window.showCetakProgress(`Membuat & Mengunduh Berkas Excel Arsip (${currentStep}/${totalStep})...`);
+        if (typeof cetakLaporanVersi1 === 'function') {
+            await cetakLaporanVersi1(tglMuat);
+        } else if (typeof window.cetakLaporanVersi1 === 'function') {
+            await window.cetakLaporanVersi1(tglMuat);
         }
-        if (typeof window.exportMutasiToExcel === 'function') {
-            await window.exportMutasiToExcel(tglMuat);
-        } else {
-            console.warn("Fungsi exportMutasiToExcel belum tersedia.");
-        }
-        await new Promise(resolve => setTimeout(resolve, 600));
 
-        // Step 2: Cetak Versi 1 (Rekap Mutasi)
-        currentStep++;
-        if (window.showCetakProgress) {
-            window.showCetakProgress(`Mengirim Dokumen Versi 1 - Rekap Mutasi (${currentStep}/${totalStep})...`);
-        }
-        await cetakLaporanVersi1(tglMuat);
-        await new Promise(resolve => setTimeout(resolve, 600));
+        await new Promise(resolve => setTimeout(resolve, 250));
 
-        // Step 3 hingga N: Cetak Versi 2 - Berulang sebanyak jumlah copy
-        for (let i = 1; i <= jumlahCopyV2; i++) {
-            currentStep++;
-            if (window.showCetakProgress) {
-                window.showCetakProgress(`Mengirim Dokumen Detail Rak - Copy ${i} dari ${jumlahCopyV2} (${currentStep}/${totalStep})...`);
-            }
+        if (typeof cetakLaporanVersi2 === 'function') {
             await cetakLaporanVersi2(tglMuat);
-            await new Promise(resolve => setTimeout(resolve, 600));
+        } else if (typeof window.cetakLaporanVersi2 === 'function') {
+            await window.cetakLaporanVersi2(tglMuat);
         }
-
-        // Sembunyikan modal progress setelah selesai
-        if (typeof window.hideCetakProgress === 'function') {
-            window.hideCetakProgress();
-        }
-
-        const pesanSukses = `Berhasil mengunduh arsip Excel & mengirim ${jumlahCopyV2} Detail Rak ke antrean cetak!`;
-        if (typeof window.miuiAlert === 'function') {
-            window.miuiAlert(pesanSukses);
-        } else {
-            alert(pesanSukses);
-        }
-
     } catch (error) {
-        console.error("Gagal memproses cetak & arsip:", error);
-        if (typeof window.hideCetakProgress === 'function') window.hideCetakProgress();
+        console.error("Gagal memproses Cetak Mutasi & Rak:", error);
         if (typeof window.miuiAlert === 'function') {
-            window.miuiAlert("Terjadi kesalahan saat memproses cetak & arsip.");
+            window.miuiAlert("Terjadi kesalahan saat mencetak mutasi & rak.");
         } else {
-            alert("Terjadi kesalahan saat memproses cetak & arsip.");
+            alert("Terjadi kesalahan saat mencetak mutasi & rak.");
         }
     }
 };
+
+// 2. Tombol "HANYA CETAK REKAP MUTASI" -> Memanggil cetakLaporanVersi1 saja
+window.hanyaCetakRekapMutasi = async function() {
+    const tglMuat = siapkanAksiCetakMutasi();
+    if (!tglMuat) return;
+
+    try {
+        if (typeof cetakLaporanVersi1 === 'function') {
+            await cetakLaporanVersi1(tglMuat);
+        } else if (typeof window.cetakLaporanVersi1 === 'function') {
+            await window.cetakLaporanVersi1(tglMuat);
+        }
+    } catch (error) {
+        console.error("Gagal memproses Hanya Cetak Rekap Mutasi:", error);
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Terjadi kesalahan saat mencetak rekap mutasi.");
+        } else {
+            alert("Terjadi kesalahan saat mencetak rekap mutasi.");
+        }
+    }
+};
+
+// 3. Tombol "HANYA CETAK RAK MUTASI" -> Memanggil cetakLaporanVersi2 saja
+window.hanyaCetakRakMutasi = async function() {
+    const tglMuat = siapkanAksiCetakMutasi();
+    if (!tglMuat) return;
+
+    try {
+        if (typeof cetakLaporanVersi2 === 'function') {
+            await cetakLaporanVersi2(tglMuat);
+        } else if (typeof window.cetakLaporanVersi2 === 'function') {
+            await window.cetakLaporanVersi2(tglMuat);
+        }
+    } catch (error) {
+        console.error("Gagal memproses Hanya Cetak Rak Mutasi:", error);
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Terjadi kesalahan saat mencetak rak mutasi.");
+        } else {
+            alert("Terjadi kesalahan saat mencetak rak mutasi.");
+        }
+    }
+};
+
+// Alias kompatibilitas jika ada event handler lama yang memanggil nama lama
+window.eksekusiCetakArsipDariModal = window.cetakMutasiDanRak;
+window.cetakArsipMutasi = window.cetakMutasiDanRak;
 
 // Fungsi Cetak Versi 1: Akumulasi Item Barang & FDN (Lengkap & Bersih - RTDB Version)
 window.cetakLaporanVersi1 = async function(tglMuat) {
@@ -2907,25 +2933,67 @@ window.cetakLaporanVersi1 = async function(tglMuat) {
         </body>
         </html>`;
 
-        //const win = window.open("", "_blank");
-        //win.document.write(finalHtml);
-        //win.document.close();
+        const win = window.open("", "_blank");
+        if (!win) {
+            if (typeof window.miuiAlert === 'function') {
+                window.miuiAlert("Pop-up terblokir browser. Izinkan pop-up untuk mencetak.");
+            } else {
+                alert("Pop-up terblokir browser. Izinkan pop-up untuk mencetak.");
+            }
+            return;
+        }
 
-        // 3. Kirim ke Print Server (Firebase Realtime Database)
-        const judulTugas = "Cetak Dokumen v1";
-        const safeKeyName = `Cetak_Dokumen_v1_${tgl}-${String(blnIndex + 1).padStart(2, '0')}-${thn}_${jam}-${menit}-${detik}`;
+        win.document.open();
+        win.document.write(finalHtml);
+        win.document.close();
 
-        await fetch(`https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/print_jobs/${safeKeyName}.json`, {
-            method: 'PUT',
-            body: JSON.stringify({ 
-                judul: judulTugas,
-                waktu_teks: formatWaktuLengkap,
-                html: finalHtml, 
-                status: 'PENDING',
-                timestamp: Date.now() 
-            }),
-            headers: { 'Content-Type': 'application/json' }
-        });
+        let sudahDiprint = false;
+        let sudahDitutup = false;
+
+        const tutupWindowCetak = () => {
+            if (sudahDitutup) return;
+            sudahDitutup = true;
+            try {
+                if (win && !win.closed) {
+                    win.close();
+                }
+            } catch (err) {
+                console.warn("Gagal menutup window cetak:", err);
+            }
+        };
+
+        const jalankanPrint = () => {
+            if (sudahDiprint || !win || win.closed) return;
+            sudahDiprint = true;
+
+            try {
+                win.focus();
+
+                // Tutup otomatis setelah dialog cetak selesai atau dibatalkan (Cancel)
+                win.addEventListener('afterprint', () => {
+                    setTimeout(tutupWindowCetak, 150);
+                });
+
+                // Fallback jika browser tidak menembakkan afterprint secara konsisten
+                const cekSelesaiPrint = () => {
+                    if (win.closed) return;
+                    setTimeout(tutupWindowCetak, 300);
+                };
+
+                win.print();
+                cekSelesaiPrint();
+            } catch (err) {
+                console.error("Gagal memicu dialog print:", err);
+                tutupWindowCetak();
+            }
+        };
+
+        win.onload = () => {
+            setTimeout(jalankanPrint, 200);
+        };
+
+        // Fallback jika onload sudah lewat sebelum listener terpasang
+        setTimeout(jalankanPrint, 500);
         
     } catch (e) {
         console.error("Gagal mencetak laporan versi 1:", e);
@@ -3237,25 +3305,68 @@ window.cetakLaporanVersi2 = async function(tglMuat) {
         </body>
         </html>`;
 
-        //const win = window.open("", "_blank");
-        //win.document.write(finalHtml);
-        //win.document.close();
+        const win = window.open("", "_blank");
+        if (!win) {
+            if (typeof window.miuiAlert === 'function') {
+                window.miuiAlert("Pop-up terblokir browser. Izinkan pop-up untuk mencetak.");
+            } else {
+                alert("Pop-up terblokir browser. Izinkan pop-up untuk mencetak.");
+            }
+            return;
+        }
 
-        // 3. Kirim ke Print Server (Firebase Realtime Database)
-        const judulTugas = "Cetak Dokumen v2 (Detail Rak)";
-        const safeKeyName = `Cetak_Dokumen_v2_${tgl}-${String(blnIndex + 1).padStart(2, '0')}-${thn}_${jam}-${menit}-${detik}`;
+        win.document.open();
+        win.document.write(finalHtml);
+        win.document.close();
 
-        await fetch(`https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/print_jobs/${safeKeyName}.json`, {
-            method: 'PUT',
-            body: JSON.stringify({ 
-                judul: judulTugas,
-                waktu_teks: formatWaktuLengkap,
-                html: finalHtml, 
-                status: 'PENDING',
-                timestamp: Date.now() 
-            }),
-            headers: { 'Content-Type': 'application/json' }
-        });
+        let sudahDiprint = false;
+        let sudahDitutup = false;
+
+        const tutupWindowCetak = () => {
+            if (sudahDitutup) return;
+            sudahDitutup = true;
+            try {
+                if (win && !win.closed) {
+                    win.close();
+                }
+            } catch (err) {
+                console.warn("Gagal menutup window cetak:", err);
+            }
+        };
+
+        const jalankanPrint = () => {
+            if (sudahDiprint || !win || win.closed) return;
+            sudahDiprint = true;
+
+            try {
+                win.focus();
+
+                // Tutup otomatis setelah dialog cetak selesai atau dibatalkan (Cancel)
+                win.addEventListener('afterprint', () => {
+                    setTimeout(tutupWindowCetak, 150);
+                });
+
+                // Fallback jika browser tidak menembakkan afterprint secara konsisten
+                const cekSelesaiPrint = () => {
+                    if (win.closed) return;
+                    setTimeout(tutupWindowCetak, 300);
+                };
+
+                win.print();
+                cekSelesaiPrint();
+            } catch (err) {
+                console.error("Gagal memicu dialog print:", err);
+                tutupWindowCetak();
+            }
+        };
+
+        win.onload = () => {
+            setTimeout(jalankanPrint, 200);
+        };
+
+        // Fallback jika onload sudah lewat sebelum listener terpasang
+        setTimeout(jalankanPrint, 500);
+
         
     } catch (error) {
         console.error("Gagal mencetak laporan versi 2 dari RTDB:", error);
