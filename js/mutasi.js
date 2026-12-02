@@ -2836,8 +2836,10 @@ window.cetakLaporanVersi1 = async function(tglMuat) {
         const formatWaktuLengkap = `${hari}, ${tgl} ${bulan} ${thn} - ${jam}.${menit}.${detik}`;
 
         const finalHtml = `
+        <!DOCTYPE html>
         <html>
         <head>
+            <title>Mutasi Gudang WH-2 - ${tglMuat}</title>
             <style>
                 @font-face {
                     font-family: 'Edo';
@@ -2854,6 +2856,8 @@ window.cetakLaporanVersi1 = async function(tglMuat) {
                     margin: 0; 
                     padding: 0; 
                     color: #000; 
+                    background: #fff;
+                    -webkit-print-color-adjust: exact;
                 }
 
                 /* Pengaturan halaman cetak dan nomor halaman otomatis di bawah */
@@ -2930,70 +2934,32 @@ window.cetakLaporanVersi1 = async function(tglMuat) {
                     ${rowsUtamaHtml}
                 </tbody>
             </table>
+
+            <script>
+                window.onload = function() {
+                    setTimeout(function() {
+                        window.print();
+                    }, 300);
+                };
+                // Otomatis menutup tab setelah cetak selesai atau dialog print ditutup
+                window.onafterprint = function() {
+                    window.close();
+                };
+            </script>
         </body>
         </html>`;
 
         const win = window.open("", "_blank");
-        if (!win) {
+        if (win) {
+            win.document.write(finalHtml);
+            win.document.close();
+        } else {
             if (typeof window.miuiAlert === 'function') {
-                window.miuiAlert("Pop-up terblokir browser. Izinkan pop-up untuk mencetak.");
+                window.miuiAlert("Pop-up diblokir oleh browser! Harap izinkan pop-up untuk situs ini.");
             } else {
-                alert("Pop-up terblokir browser. Izinkan pop-up untuk mencetak.");
+                alert("Pop-up diblokir oleh browser! Harap izinkan pop-up untuk situs ini.");
             }
-            return;
         }
-
-        win.document.open();
-        win.document.write(finalHtml);
-        win.document.close();
-
-        let sudahDiprint = false;
-        let sudahDitutup = false;
-
-        const tutupWindowCetak = () => {
-            if (sudahDitutup) return;
-            sudahDitutup = true;
-            try {
-                if (win && !win.closed) {
-                    win.close();
-                }
-            } catch (err) {
-                console.warn("Gagal menutup window cetak:", err);
-            }
-        };
-
-        const jalankanPrint = () => {
-            if (sudahDiprint || !win || win.closed) return;
-            sudahDiprint = true;
-
-            try {
-                win.focus();
-
-                // Tutup otomatis setelah dialog cetak selesai atau dibatalkan (Cancel)
-                win.addEventListener('afterprint', () => {
-                    setTimeout(tutupWindowCetak, 150);
-                });
-
-                // Fallback jika browser tidak menembakkan afterprint secara konsisten
-                const cekSelesaiPrint = () => {
-                    if (win.closed) return;
-                    setTimeout(tutupWindowCetak, 300);
-                };
-
-                win.print();
-                cekSelesaiPrint();
-            } catch (err) {
-                console.error("Gagal memicu dialog print:", err);
-                tutupWindowCetak();
-            }
-        };
-
-        win.onload = () => {
-            setTimeout(jalankanPrint, 200);
-        };
-
-        // Fallback jika onload sudah lewat sebelum listener terpasang
-        setTimeout(jalankanPrint, 500);
         
     } catch (e) {
         console.error("Gagal mencetak laporan versi 1:", e);
@@ -3206,8 +3172,10 @@ window.cetakLaporanVersi2 = async function(tglMuat) {
         const formatWaktuLengkap = `${hari}, ${tgl} ${bulan} ${thn} - ${jam}.${menit}.${detik}`;
 
         const finalHtml = `
+        <!DOCTYPE html>
         <html>
         <head>
+            <title>Detail Rak Mutasi WH-2 - ${tglMuat}</title>
             <style>
                 @font-face {
                     font-family: 'Edo';
@@ -3236,6 +3204,8 @@ window.cetakLaporanVersi2 = async function(tglMuat) {
                     margin: 0; 
                     padding: 0; 
                     color: #000; 
+                    background: #fff;
+                    -webkit-print-color-adjust: exact;
                 }
 
                 @media print {
@@ -3302,70 +3272,32 @@ window.cetakLaporanVersi2 = async function(tglMuat) {
                     ${rowsBodyHtml}
                 </tbody>
             </table>
+
+            <script>
+                window.onload = function() {
+                    setTimeout(function() {
+                        window.print();
+                    }, 300);
+                };
+                // Otomatis menutup tab setelah cetak selesai atau dialog print ditutup
+                window.onafterprint = function() {
+                    window.close();
+                };
+            </script>
         </body>
         </html>`;
 
         const win = window.open("", "_blank");
-        if (!win) {
+        if (win) {
+            win.document.write(finalHtml);
+            win.document.close();
+        } else {
             if (typeof window.miuiAlert === 'function') {
-                window.miuiAlert("Pop-up terblokir browser. Izinkan pop-up untuk mencetak.");
+                window.miuiAlert("Pop-up diblokir oleh browser! Harap izinkan pop-up untuk situs ini.");
             } else {
-                alert("Pop-up terblokir browser. Izinkan pop-up untuk mencetak.");
+                alert("Pop-up diblokir oleh browser! Harap izinkan pop-up untuk situs ini.");
             }
-            return;
         }
-
-        win.document.open();
-        win.document.write(finalHtml);
-        win.document.close();
-
-        let sudahDiprint = false;
-        let sudahDitutup = false;
-
-        const tutupWindowCetak = () => {
-            if (sudahDitutup) return;
-            sudahDitutup = true;
-            try {
-                if (win && !win.closed) {
-                    win.close();
-                }
-            } catch (err) {
-                console.warn("Gagal menutup window cetak:", err);
-            }
-        };
-
-        const jalankanPrint = () => {
-            if (sudahDiprint || !win || win.closed) return;
-            sudahDiprint = true;
-
-            try {
-                win.focus();
-
-                // Tutup otomatis setelah dialog cetak selesai atau dibatalkan (Cancel)
-                win.addEventListener('afterprint', () => {
-                    setTimeout(tutupWindowCetak, 150);
-                });
-
-                // Fallback jika browser tidak menembakkan afterprint secara konsisten
-                const cekSelesaiPrint = () => {
-                    if (win.closed) return;
-                    setTimeout(tutupWindowCetak, 300);
-                };
-
-                win.print();
-                cekSelesaiPrint();
-            } catch (err) {
-                console.error("Gagal memicu dialog print:", err);
-                tutupWindowCetak();
-            }
-        };
-
-        win.onload = () => {
-            setTimeout(jalankanPrint, 200);
-        };
-
-        // Fallback jika onload sudah lewat sebelum listener terpasang
-        setTimeout(jalankanPrint, 500);
 
         
     } catch (error) {
