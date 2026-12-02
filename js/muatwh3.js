@@ -2822,48 +2822,143 @@ window.kirimWaGrup = async function() {
 };
 
 
-window.cetakSemuaVersi = async function() {
-    const tglMuat = document.getElementById('select-tanggal-muat').value;
-    
-    if (!tglMuat) {
-        window.miuiAlert("Pilih tanggal muat terlebih dahulu!");
-        return;
+window.tutupModalCetakMuatWh3 = function() {
+    const modalEl = document.getElementById('miui-modal-cetak-muat-wh3');
+    if (modalEl) {
+        modalEl.remove();
     }
+};
 
-    // Panggil modal progress universal
-    if (typeof window.showCetakProgress === 'function') {
-        window.showCetakProgress("Menyiapkan Dokumen Cetak (0/3)...");
-    } else {
-        console.warn("Fungsi showCetakProgress belum terdaftar di window!");
+function ambilTanggalMuatWh3() {
+    const elTgl =
+        document.getElementById('select-tanggal-muat') ||
+        document.getElementById('input-tgl-muat');
+    const tglMuat = elTgl ? elTgl.value : '';
+
+    if (!tglMuat) {
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Pilih tanggal muat terlebih dahulu!");
+        } else {
+            alert("Pilih tanggal muat terlebih dahulu!");
+        }
+        return null;
     }
+    return tglMuat;
+}
+
+// 1. Cetak Ambil Blok -> Versi 1
+window.eksekusiCetakAmbilBlok = async function() {
+    const tglMuat = ambilTanggalMuatWh3();
+    if (!tglMuat) return;
+
+    window.tutupModalCetakMuatWh3();
 
     try {
-        // Cetak Versi 1
-        if (window.showCetakProgress) window.showCetakProgress("Mengirim Dokumen Versi 1 (1/3)...");
-        await window.cetakDokumenVersi1(tglMuat);
-        await new Promise(resolve => setTimeout(resolve, 400));
-
-        // Cetak Versi 2 - Copy 1
-        if (window.showCetakProgress) window.showCetakProgress("Mengirim Dokumen Versi 2 - 1 (2/3)...");
-        await window.cetakDokumenVersi2(tglMuat);
-        await new Promise(resolve => setTimeout(resolve, 400));
-
-        // Cetak Versi 2 - Copy 2
-        if (window.showCetakProgress) window.showCetakProgress("Mengirim Dokumen Versi 2 - 2 (3/3)...");
-        await window.cetakDokumenVersi2(tglMuat);
-
-        // Sembunyikan modal setelah selesai
-        if (window.hideCetakProgress) {
-            window.hideCetakProgress();
+        if (typeof window.cetakDokumenVersi1 === 'function') {
+            await window.cetakDokumenVersi1(tglMuat);
+        } else if (typeof cetakDokumenVersi1 === 'function') {
+            await cetakDokumenVersi1(tglMuat);
         }
-
-        window.miuiAlert("Berhasil mengirim 3 dokumen ke antrean cetak!");
-
     } catch (error) {
-        console.error("Gagal memproses cetak:", error);
-        if (window.hideCetakProgress) window.hideCetakProgress();
-        window.miuiAlert("Terjadi kesalahan saat mengirim dokumen cetak.");
+        console.error("Gagal memproses Cetak Ambil Blok:", error);
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Terjadi kesalahan saat mencetak dokumen ambil blok.");
+        } else {
+            alert("Terjadi kesalahan saat mencetak dokumen ambil blok.");
+        }
     }
+};
+
+// 2. Cetak Ambil Rak -> Versi 2
+window.eksekusiCetakAmbilRak = async function() {
+    const tglMuat = ambilTanggalMuatWh3();
+    if (!tglMuat) return;
+
+    window.tutupModalCetakMuatWh3();
+
+    try {
+        if (typeof window.cetakDokumenVersi2 === 'function') {
+            await window.cetakDokumenVersi2(tglMuat);
+        } else if (typeof cetakDokumenVersi2 === 'function') {
+            await cetakDokumenVersi2(tglMuat);
+        }
+    } catch (error) {
+        console.error("Gagal memproses Cetak Ambil Rak:", error);
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert("Terjadi kesalahan saat mencetak dokumen ambil rak.");
+        } else {
+            alert("Terjadi kesalahan saat mencetak dokumen ambil rak.");
+        }
+    }
+};
+
+// Membuka modal 2 tombol besar saat tombol Cetak Dokumen Muat / cetakSemuaVersi diklik
+window.bukaModalCetakMuatWh3 = function() {
+    const tglMuat = ambilTanggalMuatWh3();
+    if (!tglMuat) return;
+
+    window.tutupModalCetakMuatWh3();
+
+    const modalHtml = `
+    <div id="miui-modal-cetak-muat-wh3" style="display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.55); z-index: 9999; justify-content: center; align-items: center; font-family: 'Century Gothic', Arial, sans-serif;">
+        <div style="background: #ffffff; width: 460px; max-width: 95vw; border-radius: 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.25); overflow: hidden; animation: miuiScaleUp 0.2s ease-in-out;">
+            <!-- Header Dark Gradient -->
+            <div style="background: linear-gradient(to bottom, #323232, #202020); color: #ffffff; padding: 12px 16px; font-weight: 600; font-size: 12px; letter-spacing: 0.4px; border-bottom: 1px solid #151515; display: flex; justify-content: space-between; align-items: center;">
+                <span>🖨️ Pengaturan Cetak Dokumen Muat WH-3</span>
+                <button type="button" onclick="tutupModalCetakMuatWh3()"
+                    onmouseover="this.style.color='#f87171'"
+                    onmouseout="this.style.color='#ffffff'"
+                    style="background: none; border: none; color: #ffffff; font-size: 16px; line-height: 1; cursor: pointer; font-weight: bold; padding: 0 2px;">✕</button>
+            </div>
+
+            <!-- Body Content -->
+            <div style="padding: 16px;">
+                <!-- 2 Tombol Besar Sejajar ke Kanan -->
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+                    <button type="button" onclick="eksekusiCetakAmbilBlok()"
+                        style="padding: 16px 12px; background-color: #ff9800; color: #1e293b; border: none; border-radius: 6px; font-size: 12px; font-weight: 900; text-transform: uppercase; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.12); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;">
+                        <span style="font-size: 18px;">🧱</span>
+                        <span>Cetak Ambil Blok</span>
+                    </button>
+
+                    <button type="button" onclick="eksekusiCetakAmbilRak()"
+                        style="padding: 16px 12px; background-color: #02c723; color: #1e293b; border: none; border-radius: 6px; font-size: 12px; font-weight: 900; text-transform: uppercase; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.12); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;">
+                        <span style="font-size: 18px;">📦</span>
+                        <span>Cetak Ambil Rak</span>
+                    </button>
+                </div>
+
+                <!-- Keterangan Cara Cetak di Bawah Tombol -->
+                <div style="margin-top: 14px; padding: 10px 12px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 10px; color: #475569; line-height: 1.55;">
+                    <div style="font-weight: 800; color: #1e293b; margin-bottom: 4px; text-transform: uppercase;">Keterangan Cara Cetak:</div>
+                    <div>• <b>Cetak Ambil Blok</b>: Mencetak dokumen muat beserta saran alokasi & ringkasan ambil blok (Versi 1).</div>
+                    <div>• <b>Cetak Ambil Rak</b>: Mencetak dokumen muat beserta daftar lokasi rak ambil (Versi 2).</div>
+                    <div>• Jumlah salinan (<i>copies</i>) dapat diatur langsung pada jendela dialog cetak browser.</div>
+                </div>
+            </div>
+
+            <!-- Footer Batal -->
+            <div style="background-color: #f8fafc; padding: 10px 16px; display: flex; justify-content: flex-end; border-top: 1px solid #e2e8f0;">
+                <button type="button" onclick="tutupModalCetakMuatWh3()"
+                    style="background-color: #e2e8f0; color: #334155; border: none; padding: 7px 14px; border-radius: 5px; font-size: 10px; font-weight: bold; cursor: pointer; text-transform: uppercase;">
+                    Batal
+                </button>
+            </div>
+        </div>
+    </div>
+    <style>
+        @keyframes miuiScaleUp {
+            from { transform: scale(0.92); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+    </style>`;
+
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+};
+
+// Ganti window.cetakSemuaVersi agar membuka modal 2 pilihan cetak
+window.cetakSemuaVersi = function() {
+    window.bukaModalCetakMuatWh3();
 };
 
 window.cetakDokumenVersi1 = async function(tglMuat) {
@@ -3026,11 +3121,21 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
     }
 
     const finalHtml = `
+    <!DOCTYPE html>
     <html>
     <head>
+        <title>Daftar Muat WH-3 & ${judul}</title>
         <style>
             @page { size: 215mm 330mm portrait; margin: 20mm 1mm 1mm 1mm; }
-            body { font-family: 'Century Gothic', sans-serif; font-size: 10pt; margin: 0; padding: 0; }
+            body {
+                font-family: 'Century Gothic', sans-serif;
+                font-size: 10pt;
+                margin: 0;
+                padding: 0;
+                color: #000;
+                background: #fff;
+                -webkit-print-color-adjust: exact;
+            }
 
             table { width: 100%; border-collapse: collapse; margin-bottom: 6px; table-layout: fixed; }
             th, td { border: 1px solid #000; padding: 2px 3px; text-align: center; font-family: 'Century Gothic', sans-serif; font-size: 10pt; }
@@ -3141,39 +3246,36 @@ window.cetakDokumenVersi1 = async function(tglMuat) {
                 </div>
             </div>
         </div>
+
+        <script>
+            window.onload = function() {
+                setTimeout(function() {
+                    window.print();
+                }, 300);
+            };
+            // Otomatis menutup tab setelah cetak selesai atau dialog print ditutup
+            window.onafterprint = function() {
+                window.close();
+            };
+        </script>
     </body>
     </html>`;
 
-    // Kirim ke Print Server (Versi Dokumen v1)
     try {
-        const now = new Date();
-        const daftarHari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-        const hari = daftarHari[now.getDay()];
+        const win = window.open("", "_blank");
+        if (win) {
+            win.document.open();
+            win.document.write(finalHtml);
+            win.document.close();
+        } else {
+            if (typeof window.miuiAlert === 'function') {
+                window.miuiAlert("Pop-up diblokir oleh browser! Harap izinkan pop-up untuk situs ini.");
+            } else {
+                alert("Pop-up diblokir oleh browser! Harap izinkan pop-up untuk situs ini.");
+            }
+        }
 
-        const tgl = String(now.getDate()).padStart(2, '0');
-        const bln = String(now.getMonth() + 1).padStart(2, '0');
-        const thn = now.getFullYear();
-        const jam = String(now.getHours()).padStart(2, '0');
-        const menit = String(now.getMinutes()).padStart(2, '0');
-        const detik = String(now.getSeconds()).padStart(2, '0');
-
-        const formatWaktuLengkap = `${hari} / ${tgl}-${bln}-${thn} / ${jam}.${menit}.${detik}`;
-        const judulTugas = "Cetak Dokumen v1";
-        const safeKeyName = `Cetak_Dokumen_v1_${tgl}-${bln}-${thn}_${jam}-${menit}-${detik}`;
-
-        await fetch(`https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/print_jobs/${safeKeyName}.json`, {
-            method: 'PUT',
-            body: JSON.stringify({
-                judul: judulTugas,
-                waktu_teks: formatWaktuLengkap,
-                html: finalHtml,
-                status: 'PENDING',
-                timestamp: Date.now()
-            }),
-            headers: { 'Content-Type': 'application/json' }
-        });
-
-        miuiAlert("Perintah cetak dokumen v1 dikirim.");
+        //miuiAlert("Perintah cetak dokumen v1 dikirim.");
     } catch (e) {
         miuiAlert("Gagal cetak: " + e.message);
     }
@@ -3300,11 +3402,21 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
 
     // 4. Susun HTML Dokumen Cetak
     const finalHtml = `
+    <!DOCTYPE html>
     <html>
     <head>
+        <title>Daftar Muat WH-3 & ${judul} - Rak</title>
         <style>
             @page { size: 215mm 330mm portrait; margin: 20mm 1mm 1mm 1mm; }
-            body { font-family: 'Century Gothic', sans-serif; font-size: 10pt; margin: 0; padding: 0; }
+            body {
+                font-family: 'Century Gothic', sans-serif;
+                font-size: 10pt;
+                margin: 0;
+                padding: 0;
+                color: #000;
+                background: #fff;
+                -webkit-print-color-adjust: exact;
+            }
 
             table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; }
             th, td { border: 1px solid #000; padding: 2px 3px; text-align: center; font-family: 'Century Gothic', sans-serif; font-size: 10pt; }
@@ -3362,56 +3474,36 @@ window.cetakDokumenVersi2 = async function(tglMuat) {
                 ${rowsRakHtml}
             </tbody>
         </table>
+
+        <script>
+            window.onload = function() {
+                setTimeout(function() {
+                    window.print();
+                }, 300);
+            };
+            // Otomatis menutup tab setelah cetak selesai atau dialog print ditutup
+            window.onafterprint = function() {
+                window.close();
+            };
+        </script>
     </body>
     </html>`;
 
-    //const win = window.open("", "_blank");
-    //if (win) {
-    //    win.document.write(finalHtml);
-    //    win.document.close();
-    //   win.focus();
-    //} else {
-    //    (typeof miuiAlert !== 'undefined') ? miuiAlert("Gagal membuka jendela cetak.") : alert("Gagal membuka jendela cetak.");
-    //}
-
-
-
-    // 3. Kirim ke Print Server (Versi Dokumen v2)
-        try {
-            const now = new Date();
+    try {
+        const win = window.open("", "_blank");
+        if (win) {
+            win.document.open();
+            win.document.write(finalHtml);
+            win.document.close();
+        } else {
+            if (typeof window.miuiAlert === 'function') {
+                window.miuiAlert("Pop-up diblokir oleh browser! Harap izinkan pop-up untuk situs ini.");
+            } else {
+                alert("Pop-up diblokir oleh browser! Harap izinkan pop-up untuk situs ini.");
+            }
+        }
             
-            // Nama Hari
-            const daftarHari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-            const hari = daftarHari[now.getDay()];
-            
-            // Format tanggal dan jam
-            const tgl = String(now.getDate()).padStart(2, '0');
-            const bln = String(now.getMonth() + 1).padStart(2, '0');
-            const thn = now.getFullYear();
-            const jam = String(now.getHours()).padStart(2, '0');
-            const menit = String(now.getMinutes()).padStart(2, '0');
-            const detik = String(now.getSeconds()).padStart(2, '0');
-            
-            // String untuk tampilan
-            const formatWaktuLengkap = `${hari} / ${tgl}-${bln}-${thn} / ${jam}.${menit}.${detik}`;
-            const judulTugas = "Cetak Dokumen v2";
-
-            // Kunci URL yang aman dari karakter terlarang (menggunakan underscore/strip)
-            const safeKeyName = `Cetak_Dokumen_v2_${tgl}-${bln}-${thn}_${jam}-${menit}-${detik}`;
-
-            await fetch(`https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/print_jobs/${safeKeyName}.json`, {
-                method: 'PUT',
-                body: JSON.stringify({ 
-                    judul: judulTugas,
-                    waktu_teks: formatWaktuLengkap,
-                    html: finalHtml, 
-                    status: 'PENDING',
-                    timestamp: Date.now() 
-                }),
-                headers: { 'Content-Type': 'application/json' }
-            });
-            
-            miuiAlert("Perintah cetak dokumen v2 dikirim.");
+            //miuiAlert("Perintah cetak dokumen v2 dikirim.");
         } catch (e) {
             miuiAlert("Gagal cetak: " + e.message);
         }
