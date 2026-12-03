@@ -659,6 +659,47 @@
       color: var(--miui-orange);
       letter-spacing: 0.3px;
     }
+
+    /* Saran Kode */
+    #hp-saran-container {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #ffffff;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    .saran-item {
+      display: block;
+      padding: 8px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .saran-item:last-child {
+      border-bottom: none;
+    }
+
+    .saran-item:active,
+    .saran-item:hover {
+      background: #fff7ed;
+    }
+
+    .saran-kode {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: 0.2px;
+    }
+
+    .saran-nama {
+      font-size: 10.5px;
+      font-weight: 400;
+      color: #64748b;
+    }
   </style>
 </head>
 <body>
@@ -670,15 +711,16 @@
     <section id="panel-input" class="tab-panel active">
       <div class="wallet-card">
         <div class="wallet-top">
-          <span class="wallet-period" id="card-period">Master Stok Aktif: 2026-12-02</span>
-          <span class="wallet-period" style="color:#a1a1aa;" id="card-wh-label">WH-3</span>
+          <span class="wallet-period" id="card-period">Master Stok Aktif: </span>
+          <span class="wallet-period" style="color:#a1a1aa;" id="card-wh-label">STOK WH-3</span>
         </div>
 
         <div class="wallet-body-split">
           <div>
             <div class="wallet-sub">Total Selisih</div>
             <div class="wallet-main-num" id="card-uninput-total">0 <span>KARTON</span></div>
-            <div class="wallet-meta-note" id="card-uninput-items">0 item belum diinput</div>
+            <div class="wallet-meta-note" id="card-selisih-catatan" style="font-size:11px;opacity:0.8;margin-top:2px;">Tidak ada selisih stok</div>
+            <div class="wallet-meta-note" id="card-uninput-items" style="margin-top:2px;">Belum ada data master stok untuk diinput</div>
           </div>
 
           <div class="wallet-metrics-col">
@@ -702,7 +744,7 @@
       <div class="history-card">
         <div class="section-head" style="margin-bottom:8px;">
           <span class="section-title">↻ Terakhir Input</span>
-          <span style="font-size:10px;font-weight:800;color:var(--text-sub);" id="history-count">0 / 3</span>
+          <span style="font-size:10px;font-weight:800;color:var(--text-sub);" id="history-count"></span>
         </div>
         <div id="history-list" class="history-scroll">
           <div class="history-meta" style="text-align:center;padding:8px 0;">
