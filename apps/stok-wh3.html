@@ -670,14 +670,14 @@
     <section id="panel-input" class="tab-panel active">
       <div class="wallet-card">
         <div class="wallet-top">
-          <span class="wallet-period" id="card-period">Master Stok: 2026-12-02</span>
+          <span class="wallet-period" id="card-period">Master Stok Aktif: 2026-12-02</span>
           <span class="wallet-period" style="color:#a1a1aa;" id="card-wh-label">WH-3</span>
         </div>
 
         <div class="wallet-body-split">
           <div>
-            <div class="wallet-sub">Total Stok Belum Diinput</div>
-            <div class="wallet-main-num" id="card-uninput-total">0 <span>UNIT</span></div>
+            <div class="wallet-sub">Total Selisih</div>
+            <div class="wallet-main-num" id="card-uninput-total">0 <span>KARTON</span></div>
             <div class="wallet-meta-note" id="card-uninput-items">0 item belum diinput</div>
           </div>
 
@@ -687,11 +687,11 @@
               <span class="m-val" id="m-total">0</span>
             </div>
             <div class="metric-row-item">
-              <span class="m-label">Sesuai</span>
+              <span class="m-label">Selisih +</span>
               <span class="m-val" id="m-ok">0</span>
             </div>
             <div class="metric-row-item">
-              <span class="m-label">Selisih</span>
+              <span class="m-label">Selisih -</span>
               <span class="m-val" id="m-diff">0</span>
             </div>
           </div>
@@ -861,51 +861,92 @@
           <span id="wh3-badge-status-master" style="font-size:11px;font-weight:700;opacity:0.8;">Belum Download</span>
         </div>
 
-        <!-- 1. Download Master Stok -->
+        <!-- 1. Download Master Stok & Blok (Harian) -->
         <button type="button" class="setting-item" style="text-align:left;" onclick="bukaModalMasterStokWH3()">
           <span style="display:block;text-align:left;flex:1;">
-            <span style="display:block;font-weight:700;">📥 Download Master Stok</span>
+            <span style="display:block;font-weight:700;">📥 Download Master Stok & Blok</span>
             <small id="wh3-sub-download" style="display:block;text-align:left;font-size:11px;opacity:0.75;margin-top:2px;">
-              Pilih tanggal stok_wh3 untuk disimpan offline
+              Pilih tanggal stok_wh3 + stok_blok harian untuk disimpan offline
             </small>
           </span>
           <span style="flex-shrink:0;margin-left:8px;">›</span>
         </button>
 
-        <!-- 2. Master Data -->
+        <!-- 2. Download Master Barang (Acuan Qty Utuhan - Persisten) -->
+        <button type="button" class="setting-item" style="text-align:left;" onclick="unduhMasterBarangWH3(this)">
+          <span style="display:block;text-align:left;flex:1;">
+            <span style="display:block;font-weight:700;">
+              📦 Download Master Barang
+              <span id="wh3-status-badge-barang" style="margin-left:6px;padding:1px 6px;border-radius:6px;font-size:10px;background:#fee2e2;color:#b91c1c;">Nonaktif</span>
+            </span>
+            <small id="wh3-sub-master-barang" style="display:block;text-align:left;font-size:11px;opacity:0.75;margin-top:2px;">
+              Nonaktif (terhapus / belum tersimpan di perangkat)
+            </small>
+          </span>
+          <span id="wh3-btn-label-barang" style="flex-shrink:0;margin-left:8px;font-size:11px;font-weight:700;">Unduh ›</span>
+        </button>
+
+        <!-- 3. Master Data (Detail & Kelola Offline) -->
         <button type="button" class="setting-item" style="text-align:left;" onclick="toggleDetailMasterDataWH3()">
           <span style="display:block;text-align:left;flex:1;">
             <span style="display:block;font-weight:700;">🗂️ Master Data</span>
             <small id="wh3-sub-master-data" style="display:block;text-align:left;font-size:11px;opacity:0.75;margin-top:2px;">
-              Master aktif: -
+              Stok & Blok: - | Master Barang: Nonaktif
             </small>
           </span>
           <span style="flex-shrink:0;margin-left:8px;">›</span>
         </button>
 
         <div id="wh3-detail-master-box" style="display:none;padding:10px 12px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);font-size:12px;">
+          <div style="font-weight:700;margin-bottom:6px;">Master Stok & Blok (Harian)</div>
           <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
             <span>Tanggal Master:</span>
             <strong id="wh3-meta-tanggal">-</strong>
           </div>
           <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-            <span>Node Firebase:</span>
+            <span>Node Stok:</span>
             <strong id="wh3-meta-node">-</strong>
           </div>
           <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-            <span>Jumlah Data:</span>
+            <span>Jumlah Data Stok:</span>
             <strong id="wh3-meta-jumlah">0</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+            <span>Data Stok Blok:</span>
+            <strong id="wh3-meta-blok-jumlah">0 blok</strong>
           </div>
           <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
             <span>Waktu Unduh:</span>
             <strong id="wh3-meta-waktu">-</strong>
           </div>
-          <button type="button" onclick="hapusMasterStokOfflineWH3()" style="padding:6px 10px;border-radius:8px;border:1px solid #ef4444;background:transparent;color:#ef4444;font-size:11px;font-weight:700;cursor:pointer;">
-            Hapus Master Offline
-          </button>
+
+          <hr style="border:none;border-top:1px dashed rgba(148,163,184,0.4);margin:8px 0;">
+
+          <div style="font-weight:700;margin-bottom:6px;">Master Barang (Acuan Qty Utuhan)</div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+            <span>Status Penyimpanan:</span>
+            <strong id="wh3-meta-barang-status">Nonaktif</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+            <span>Jumlah Kode Barang:</span>
+            <strong id="wh3-meta-barang-jumlah">0</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <span>Terakhir Diunduh:</span>
+            <strong id="wh3-meta-barang-waktu">-</strong>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="hapusMasterStokOfflineWH3()" style="padding:6px 10px;border-radius:8px;border:1px solid #ef4444;background:transparent;color:#ef4444;font-size:11px;font-weight:700;cursor:pointer;">
+              Hapus Stok & Blok Harian
+            </button>
+            <button type="button" onclick="hapusMasterBarangOfflineWH3()" style="padding:6px 10px;border-radius:8px;border:1px solid #dc2626;background:transparent;color:#dc2626;font-size:11px;font-weight:700;cursor:pointer;">
+              Hapus Master Barang
+            </button>
+          </div>
         </div>
 
-        <!-- 3. Upload Data Stok -->
+        <!-- 4. Upload Data Stok -->
         <button type="button" class="setting-item" style="margin-bottom:0;text-align:left;" onclick="uploadDataStokWH3()">
           <span style="display:block;text-align:left;flex:1;">
             <span style="display:block;font-weight:700;">☁️ Upload Data Stok</span>
@@ -917,7 +958,7 @@
         </button>
       </div>
 
-      <!-- 4. Kartu Tombol Kembali Terpisah ke Home -->
+      <!-- Kartu Tombol Kembali Terpisah ke Home -->
       <button type="button" class="logout-style-card" onclick="kembaliKeMenuUtama()">
         <span class="logout-icon-wrap">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
