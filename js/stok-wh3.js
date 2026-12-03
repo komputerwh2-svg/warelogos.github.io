@@ -1,878 +1,302 @@
-let rows = [];
-let mode = "BECERAN";
-let chip = "ALL";
-let riwayatInput = [];
+// ============================================================================
+// MODUL 1: NAVIGASI NAVBAR, PERPINDAHAN TAB, SLIDING IPHONE & EFEK GETAR
+// ============================================================================
 
-let masterBarangMap = new Map();
+const URUTAN_TAB_WH3 = ["input", "review", "selisih", "setting"];
+let tabAktifSaatIni = "input";
+let sedangTransisiTab = false;
+let timerTransisiTab = null;
 
 /**
- * Sinkronkan array `rows` dari master stok hasil download.
- * Panggil fungsi ini setiap kali master stok di-download atau dimuat ulang.
+ * Efek getar skala global yang aman untuk semua perangkat/browser.
+ * Bisa dipanggil langsung: getarGlobal("tap" | "tab" | "sukses" | "peringatan" | "gagal") atau ms / array pola.
  */
-function normalisasiMasterStok(rawStok) {
-  if (!rawStok) return [];
+function getarGlobal(pola = "tap") {
+  try {
+    if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+      return false;
+    }
 
-  const daftar = Array.isArray(rawStok)
-    ? rawStok
-    : Object.entries(rawStok).map(([key, val]) => {
-        if (val && typeof val === "object") {
-          return { _key: key, ...val };
-        }
-        return { _key: key, kode: key, bosnet: val };
-      });
-
-  return daftar
-    .map((item) => {
-      if (!item || typeof item !== "object") return null;
-      const kode = String(
-        item.kode || item.kodeBarang || item.kode_barang || item.sku || item._key || ""
-      )
-        .trim()
-        .toUpperCase();
-      if (!kode) return null;
-
-      const nama = String(
-        item.nama || item.namaBarang || item.nama_barang || item.uraian || item.deskripsi || ""
-      ).trim();
-
-      return {
-        ...item,
-        kode,
-        nama,
-        bosnet: item.bosnet ?? item.stok ?? item.qty ?? item.stokBosnet ?? "-",
-        rak: String(item.rak || item.blok || item.lokasiRak || "-").trim().toUpperCase()
+    let durasi = pola;
+    if (typeof pola === "string") {
+      const preset = {
+        tap: 16,
+        tab: 14,
+        sukses: [25, 40, 25],
+        peringatan: [40, 30, 40],
+        gagal: [70, 40, 70, 40, 70]
       };
-    })
-    .filter(Boolean);
-}
-
-function normalisasiMasterBarang(rawBarang) {
-  const peta = new Map();
-  if (!rawBarang) return peta;
-
-  const daftar = Array.isArray(rawBarang)
-    ? rawBarang
-    : Object.entries(rawBarang).map(([key, val]) => {
-        if (val && typeof val === "object") {
-          return { _key: key, ...val };
-        }
-        return { _key: key, KODE_BARANG: key, QTY: val };
-      });
-
-  daftar.forEach((item) => {
-    if (!item || typeof item !== "object") return;
-    const kode = String(
-      item.KODE_BARANG || item.kode_barang || item.kodeBarang || item.kode || item._key || ""
-    )
-      .trim()
-      .toUpperCase();
-    if (!kode) return;
-
-    const qtyUtuhan = Number(
-      item.QTY ?? item.qty ?? item.qty_utuhan ?? item.qtyUtuhan ?? item.isi ?? 0
-    );
-
-    peta.set(kode, {
-      ...item,
-      kode,
-      qtyUtuhan: Number.isFinite(qtyUtuhan) ? qtyUtuhan : 0,
-      nama: String(item.NAMA_BARANG || item.nama_barang || item.nama || "").trim()
-    });
-  });
-
-  return peta;
-}
-
-async function muatRowsDariMasterOffline() {
-  if (typeof window.getMasterStokWH3Offline !== "function") return;
-  try {
-    const hasil = await window.getMasterStokWH3Offline();
-    const sumberStok = hasil?.stok ?? hasil?.data ?? null;
-    if (sumberStok) {
-      rows = normalisasiMasterStok(sumberStok);
-    }
-  } catch (err) {
-    console.error("Gagal memuat rows dari master offline:", err);
-  }
-}
-
-async function muatMasterBarangOffline() {
-  if (typeof window.getMasterBarangWH3Offline !== "function") return;
-  try {
-    const hasil = await window.getMasterBarangWH3Offline();
-    if (hasil && hasil.aktif === false) {
-      masterBarangMap = new Map();
-      return;
-    }
-    const sumberBarang = hasil?.data ?? hasil?.barang ?? hasil;
-    masterBarangMap = normalisasiMasterBarang(sumberBarang);
-  } catch (err) {
-    console.error("Gagal memuat master_barang offline:", err);
-  }
-}
-
-function ambilQtyUtuhanMasterBarang(kode) {
-  const k = String(kode || "").trim().toUpperCase();
-  if (!k) return 0;
-  const infoBarang = masterBarangMap.get(k);
-  return infoBarang ? (Number(infoBarang.qtyUtuhan) || 0) : 0;
-}
-
-document.addEventListener("DOMContentLoaded", async () => {
-  if (typeof muatRiwayatKeMemori === "function") {
-    muatRiwayatKeMemori();
-  }
-  if (typeof muatRowsDariMasterOffline === "function") {
-    await muatRowsDariMasterOffline();
-  }
-  if (typeof muatMasterBarangOffline === "function") {
-    await muatMasterBarangOffline();
-  }
-  if (typeof window.sinkronkanWalletBodySplitWH3 === "function") {
-    await window.sinkronkanWalletBodySplitWH3();
-  }
-});
-
-window.addEventListener("stok_wh3:masterStokDownloaded", async (e) => {
-  if (e?.detail?.data && typeof normalisasiMasterStok === "function") {
-    rows = normalisasiMasterStok(e.detail.data);
-  } else if (typeof muatRowsDariMasterOffline === "function") {
-    await muatRowsDariMasterOffline();
-  }
-  if (typeof window.sinkronkanWalletBodySplitWH3 === "function") {
-    await window.sinkronkanWalletBodySplitWH3();
-  }
-});
-
-window.addEventListener("stok_wh3:masterBarangDownloaded", async (e) => {
-  if (e?.detail?.data && typeof normalisasiMasterBarang === "function") {
-    masterBarangMap = normalisasiMasterBarang(e.detail.data);
-  } else if (typeof muatMasterBarangOffline === "function") {
-    await muatMasterBarangOffline();
-  }
-});
-
-function toast(msg) {
-  const el = document.getElementById("toast");
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.add("show");
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.remove("show"), 2000);
-}
-
-function kembaliKeMenuUtama() {
-  if (typeof window.parent?.tutupSubPageStomo === "function") {
-    window.parent.tutupSubPageStomo();
-    return;
-  }
-  if (window.parent && window.parent !== window) {
-    window.parent.postMessage({ type: "CLOSE_SUBAPP" }, "*");
-    return;
-  }
-  if (window.history.length > 1) {
-    window.history.back();
-  } else {
-    window.location.href = "../index.html";
-  }
-}
-
-function pindahTab(id) {
-  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-  document.getElementById("panel-" + id)?.classList.add("active");
-
-  document.querySelectorAll(".f-nav-btn").forEach(b => {
-    b.classList.toggle("active", b.dataset.tab === id);
-  });
-
-  if (id === "review" && typeof renderReview === "function") renderReview();
-  if (id === "selisih" && typeof renderSelisih === "function") renderSelisih();
-}
-
-function setMode(nextMode) {
-  mode = nextMode;
-  const isBeceran = mode === "BECERAN";
-
-  document.getElementById("mode-beceran")?.classList.toggle("active", isBeceran);
-  document.getElementById("mode-utuhan")?.classList.toggle("active", !isBeceran);
-
-  const subBeceran = document.getElementById("subform-beceran");
-  const subUtuhan = document.getElementById("subform-utuhan");
-  const qtyInput = document.getElementById("f-qty");
-
-  if (subBeceran) subBeceran.style.display = isBeceran ? "block" : "none";
-  if (subUtuhan) subUtuhan.style.display = isBeceran ? "none" : "block";
-
-  if (qtyInput) {
-    qtyInput.required = isBeceran;
-    if (!isBeceran) qtyInput.value = "";
-  }
-}
-
-function resetForm() {
-  document.getElementById("form-lapangan")?.reset();
-  const saranEl = document.getElementById("hp-saran-container");
-  if (saranEl) {
-    saranEl.style.display = "none";
-    saranEl.innerHTML = "";
-  }
-  const infoEl = document.getElementById("label-info-kode-terpilih");
-  if (infoEl) infoEl.textContent = "";
-  setMode("BECERAN");
-}
-
-function cocokkanKodePencarian(kodeItem, namaItem, query) {
-  if (!query) return false;
-  const k = String(kodeItem || "").toUpperCase();
-  const n = String(namaItem || "").toUpperCase();
-
-  // 1. Substring langsung pada kode atau nama
-  if (k.includes(query) || n.includes(query)) return true;
-
-  // 2. Pecah query berdasarkan spasi (semua kata harus ada di kode atau nama)
-  const tokens = query.split(/\s+/).filter(Boolean);
-  if (tokens.length > 1 && tokens.every((t) => k.includes(t) || n.includes(t))) {
-    return true;
-  }
-
-  // 3. Subsequence berurutan pada kode (contoh: "M01" cocok dengan "MRR4A01" / "MJR2A01HJ")
-  let idx = 0;
-  for (let i = 0; i < k.length && idx < query.length; i++) {
-    if (k[i] === query[idx]) idx++;
-  }
-  return idx === query.length;
-}
-
-const PRIORITAS_PREFIX_KODE = [
-  "MRR",
-  "CRR",
-  "MOR",
-  "MJR",
-  "PDR",
-  "MTHR",
-  "THR",
-  "MTGR"
-];
-
-function bobotPrioritasKode(kodeItem, query) {
-  const k = String(kodeItem || "").toUpperCase();
-  const q = String(query || "").toUpperCase();
-
-  // 0 = reguler utama (MRR, CRR), 1 = kode lainnya (MOR, MJR, PDR, MTHR, THR, MTGR, dll.)
-  let kelompok = 1;
-  let urutanPrefix = PRIORITAS_PREFIX_KODE.length;
-
-  for (let i = 0; i < PRIORITAS_PREFIX_KODE.length; i++) {
-    const pfx = PRIORITAS_PREFIX_KODE[i];
-    if (k.startsWith(pfx)) {
-      kelompok = (pfx === "MRR" || pfx === "CRR") ? 0 : 1;
-      urutanPrefix = i;
-      break;
-    }
-  }
-
-  // Sub-skor kecocokan query: 0 = diawali query, 1 = mengandung query, 2 = subsequence/lainnya
-  const skorCocok = k.startsWith(q) ? 0 : (k.includes(q) ? 1 : 2);
-
-  return { kelompok, urutanPrefix, skorCocok, kode: k };
-}
-
-function ambilTotalInputKode(kodeTarget) {
-  const k = String(kodeTarget || "").trim().toUpperCase();
-  if (!k) return 0;
-
-  const sumberList = [];
-  if (typeof riwayatInput !== "undefined" && Array.isArray(riwayatInput)) {
-    sumberList.push(...riwayatInput);
-  }
-  if (Array.isArray(window.riwayatInput)) {
-    sumberList.push(...window.riwayatInput);
-  }
-
-  try {
-    const rawLokal = JSON.parse(localStorage.getItem("stok_wh3_hasil_cek_fisik") || "[]");
-    if (Array.isArray(rawLokal)) sumberList.push(...rawLokal);
-    else if (rawLokal && typeof rawLokal === "object") sumberList.push(...Object.values(rawLokal));
-  } catch (_) {}
-
-  const unik = new Map();
-  sumberList.forEach((item, idx) => {
-    if (!item || typeof item !== "object") return;
-    const kodeItem = String(
-      item.kode || item.kodeBarang || item.kode_barang || item.sku || ""
-    )
-      .trim()
-      .toUpperCase();
-    if (kodeItem !== k) return;
-
-    const key =
-      item.id ??
-      item.uid ??
-      `${kodeItem}|${item.tipe || item.mode || ""}|${item.qty ?? item.qtyBeceran ?? item.qtyUtuhan ?? ""}|${item.rak || ""}|${item.jam || idx}`;
-
-    if (!unik.has(key)) {
-      unik.set(key, item);
-    }
-  });
-
-  let totalInput = 0;
-  unik.forEach((item) => {
-    if (typeof item.delta === "number" && Number.isFinite(item.delta)) {
-      totalInput += item.delta;
-      return;
+      durasi = preset[pola] ?? 16;
     }
 
-    const qtyBeceran = Number(item.qtyBeceran ?? item.qty_beceran);
-    const qtyUtuhan = Number(item.qtyUtuhan ?? item.qty_utuhan);
-    const qtyUmum = Number(item.qty ?? item.jumlah ?? 0);
-
-    if (Number.isFinite(qtyBeceran) || Number.isFinite(qtyUtuhan)) {
-      totalInput +=
-        (Number.isFinite(qtyBeceran) ? qtyBeceran : 0) +
-        (Number.isFinite(qtyUtuhan) ? qtyUtuhan : 0);
-    } else if (Number.isFinite(qtyUmum)) {
-      totalInput += qtyUmum;
-    }
-  });
-
-  return totalInput;
-}
-
-function formatAngkaId(num) {
-  const n = Number(num);
-  if (!Number.isFinite(n)) return "0";
-  return Math.round(n).toLocaleString("id-ID");
-}
-
-function perbaruiLabelInfoKode(ketemu) {
-  const infoEl = document.getElementById("label-info-kode-terpilih");
-  if (!infoEl) return;
-
-  if (!ketemu) {
-    infoEl.innerHTML = "";
-    return;
-  }
-
-  const stokAwal = Number(ketemu.bosnet);
-  const stokAngka = Number.isFinite(stokAwal) ? stokAwal : 0;
-  const stokLabel = Number.isFinite(stokAwal)
-    ? formatAngkaId(stokAwal)
-    : String(ketemu.bosnet ?? "-");
-
-  const totalInput = ambilTotalInputKode(ketemu.kode);
-  const selisih = totalInput - stokAngka;
-
-  const inputLabel = formatAngkaId(totalInput);
-  const selisihLabel = `${selisih > 0 ? "+" : ""}${formatAngkaId(selisih)}`;
-
-  let warnaSelisih = "#ea580c"; // 0 -> orange
-  if (selisih < 0) {
-    warnaSelisih = "#dc2626"; // minus -> merah
-  } else if (selisih > 0) {
-    warnaSelisih = "#16a34a"; // plus -> hijau
-  }
-
-  infoEl.innerHTML = `Stok: ${stokLabel} | Input: ${inputLabel} <span style="color:${warnaSelisih};font-weight:700;">(${selisihLabel})</span>`;
-}
-
-function onKodeInput(val, dariPilihan = false) {
-  const kode = String(val || "").toUpperCase();
-  const inputEl = document.getElementById("f-kode");
-  if (inputEl) inputEl.value = kode;
-
-  const saranEl = document.getElementById("hp-saran-container");
-  const ketemu = rows.find((r) => String(r.kode || "").toUpperCase() === kode);
-
-  perbaruiLabelInfoKode(ketemu);
-
-  if (!saranEl) return;
-
-  // Jika dipilih dari daftar saran atau kode kosong, tutup & bersihkan daftar saran
-  if (dariPilihan || !kode) {
-    saranEl.style.display = "none";
-    saranEl.innerHTML = "";
-    return;
-  }
-
-  const cocok = rows
-    .filter((r) => cocokkanKodePencarian(r.kode, r.nama, kode))
-    .sort((a, b) => {
-      const pa = bobotPrioritasKode(a.kode, kode);
-      const pb = bobotPrioritasKode(b.kode, kode);
-
-      if (pa.kelompok !== pb.kelompok) return pa.kelompok - pb.kelompok;
-      if (pa.skorCocok !== pb.skorCocok) return pa.skorCocok - pb.skorCocok;
-      if (pa.urutanPrefix !== pb.urutanPrefix) return pa.urutanPrefix - pb.urutanPrefix;
-      return pa.kode.localeCompare(pb.kode);
-    })
-    .slice(0, 15);
-
-  if (!cocok.length) {
-    saranEl.style.display = "none";
-    saranEl.innerHTML = "";
-    return;
-  }
-
-  saranEl.innerHTML = cocok
-    .map((r) => {
-      const kodeAman = String(r.kode).replace(/'/g, "\\'");
-      const labelNama = r.nama ? `<span class="saran-nama"> - ${r.nama}</span>` : "";
-      return `
-        <div class="saran-item" onclick="pilihSaranKode('${kodeAman}')">
-          <strong class="saran-kode">${r.kode}</strong>${labelNama}
-        </div>
-      `;
-    })
-    .join("");
-  saranEl.style.display = "block";
-}
-
-function pilihSaranKode(kode) {
-  const inputEl = document.getElementById("f-kode");
-  if (inputEl) inputEl.value = kode;
-
-  const saranEl = document.getElementById("hp-saran-container");
-  if (saranEl) {
-    saranEl.style.display = "none";
-    saranEl.innerHTML = "";
-  }
-
-  onKodeInput(kode, true);
-}
-
-document.addEventListener("click", (e) => {
-  const inputEl = document.getElementById("f-kode");
-  const saranEl = document.getElementById("hp-saran-container");
-  if (!saranEl || saranEl.style.display === "none") return;
-
-  const klikDiDalam =
-    (inputEl && inputEl.contains(e.target)) ||
-    saranEl.contains(e.target);
-
-  if (!klikDiDalam) {
-    saranEl.style.display = "none";
-    saranEl.innerHTML = "";
-  }
-});
-
-function bukaKalkulatorHP() {
-  const elQty = document.getElementById("f-qty");
-  const ekspresi = prompt("Kalkulator Qty (contoh: 12+6 atau 2*24):", elQty?.value || "");
-  if (ekspresi === null || !ekspresi.trim() || !elQty) return;
-
-  const bersih = ekspresi.replace(/[^0-9+\-*/().\s]/g, "");
-  try {
-    const hasil = Function(`"use strict"; return (${bersih});`)();
-    if (typeof hasil === "number" && Number.isFinite(hasil)) {
-      elQty.value = Math.max(0, Math.round(hasil));
-      toast(`Hasil kalkulator: ${elQty.value}`);
-    }
+    return navigator.vibrate(durasi);
   } catch (_) {
-    toast("Format hitungan belum valid.");
+    return false;
   }
 }
 
-function bukaScannerQRHP(jenisRak) {
-  const targetId = jenisRak === "utuhan" ? "f-rak-utuhan" : "f-rak-beceran";
-  const elRak = document.getElementById(targetId);
-  const hasil = prompt(`Scan / Input QR Rak (${jenisRak.toUpperCase()}):`, elRak?.value || "");
-  if (hasil !== null && hasil.trim() && elRak) {
-    elRak.value = hasil.trim().toUpperCase();
-    toast(`Rak ${jenisRak}: ${elRak.value}`);
+window.getarGlobal = getarGlobal;
+
+function pasangStyleAnimasiWH3() {
+  if (document.getElementById("wh3-animasi-iphone-style")) return;
+
+  const style = document.createElement("style");
+  style.id = "wh3-animasi-iphone-style";
+  style.textContent = `
+    .tab-panel {
+      will-change: transform, opacity;
+    }
+
+    .tab-panel.wh3-slide-masuk-kanan {
+      animation: wh3SlideMasukDariKanan 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .tab-panel.wh3-slide-masuk-kiri {
+      animation: wh3SlideMasukDariKiri 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .tab-panel.wh3-slide-keluar-kiri {
+      animation: wh3SlideKeluarKeKiri 240ms cubic-bezier(0.32, 0, 0.67, 0) both;
+    }
+
+    .tab-panel.wh3-slide-keluar-kanan {
+      animation: wh3SlideKeluarKeKanan 240ms cubic-bezier(0.32, 0, 0.67, 0) both;
+    }
+
+    @keyframes wh3SlideMasukDariKanan {
+      0% {
+        opacity: 0.25;
+        transform: translate3d(38px, 0, 0) scale(0.985);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes wh3SlideMasukDariKiri {
+      0% {
+        opacity: 0.25;
+        transform: translate3d(-38px, 0, 0) scale(0.985);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes wh3SlideKeluarKeKiri {
+      0% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(-26px, 0, 0) scale(0.988);
+      }
+    }
+
+    @keyframes wh3SlideKeluarKeKanan {
+      0% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(26px, 0, 0) scale(0.988);
+      }
+    }
+
+    /* Efek sembul magnification ala iPhone pada navbar */
+    .f-nav-btn {
+      transition:
+        transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+        background-color 220ms ease,
+        color 220ms ease,
+        box-shadow 260ms ease;
+      transform-origin: center bottom;
+      will-change: transform;
+    }
+
+    .f-nav-btn:active {
+      transform: scale(0.92);
+    }
+
+    .f-nav-btn.active {
+      animation: wh3NavbarMagnifySembul 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      z-index: 2;
+    }
+
+    @keyframes wh3NavbarMagnifySembul {
+      0% {
+        transform: translateY(0) scale(0.94);
+      }
+      55% {
+        transform: translateY(-4px) scale(1.13);
+      }
+      100% {
+        transform: translateY(-2px) scale(1.06);
+      }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function bersihkanKelasAnimasiPanel(panel) {
+  if (!panel) return;
+  panel.classList.remove(
+    "wh3-slide-masuk-kanan",
+    "wh3-slide-masuk-kiri",
+    "wh3-slide-keluar-kiri",
+    "wh3-slide-keluar-kanan"
+  );
+}
+
+function getArahGeserTab(tabLama, tabBaru) {
+  const idxLama = URUTAN_TAB_WH3.indexOf(tabLama);
+  const idxBaru = URUTAN_TAB_WH3.indexOf(tabBaru);
+  if (idxLama === -1 || idxBaru === -1 || idxLama === idxBaru) {
+    return "kanan";
+  }
+  return idxBaru > idxLama ? "kanan" : "kiri";
+}
+
+function jalankanHookTab(targetId) {
+  if (targetId === "review" && typeof window.renderReviewWH3 === "function") {
+    window.renderReviewWH3();
+  } else if (targetId === "selisih" && typeof window.renderSelisihWH3 === "function") {
+    window.renderSelisihWH3();
+  } else if (targetId === "setting" && typeof window.refreshUIWH3 === "function") {
+    window.refreshUIWH3();
   }
 }
 
-const KEY_RIWAYAT_WH3 = "stok_wh3_riwayat_input_sesi";
+function pindahTab(idTab, opsi = {}) {
+  const instan = Boolean(opsi.instan);
+  const targetId = String(idTab || "input").trim().toLowerCase();
+  const panelBaru = document.getElementById(`panel-${targetId}`);
+  if (!panelBaru) return;
 
-function sinkronkanHasilCekDariRiwayat() {
-  try {
-    const daftar = Array.isArray(riwayatInput)
-      ? riwayatInput
-      : (Array.isArray(window.riwayatInput) ? window.riwayatInput : []);
+  const panelLama = document.querySelector(".tab-panel.active");
+  const tabAsal = panelLama?.id ? panelLama.id.replace(/^panel-/, "") : tabAktifSaatIni;
 
-    const rekapMap = new Map();
-    daftar.forEach((entry) => {
-      if (!entry) return;
-      const kode = String(entry.kode || "").trim().toUpperCase();
-      if (!kode) return;
+  // Perbarui status aktif tombol navbar + sembul magnification
+  document.querySelectorAll(".f-nav-btn").forEach((btn) => {
+    const tabBtn = String(btn.dataset.tab || "").trim().toLowerCase();
+    const isAktif = tabBtn === targetId;
+    btn.classList.remove("active");
+    if (isAktif) {
+      void btn.offsetWidth; // trigger ulang animasi sembul saat diklik
+      btn.classList.add("active");
+    }
+  });
 
-      const qty = Number(entry.qty || 0);
-      const qtyAman = Number.isFinite(qty) ? qty : 0;
-      const prev = rekapMap.get(kode) || {
-        kode,
-        qty_fisik: 0,
-        delta: 0,
-        rak: "-",
-        tipe: entry.tipe || "BECERAN",
-        jam: entry.jam || "",
-        sudahInput: true
-      };
+  if (timerTransisiTab) {
+    clearTimeout(timerTransisiTab);
+    timerTransisiTab = null;
+  }
 
-      prev.qty_fisik += qtyAman;
-      prev.delta += qtyAman;
-      prev.rak = String(entry.rak || "-").trim().toUpperCase() || "-";
-      prev.tipe = entry.tipe || prev.tipe;
-      prev.jam = entry.jam || prev.jam;
-      prev.sudahInput = true;
-      rekapMap.set(kode, prev);
+  // Jika memilih tab yang sama dan sudah aktif, cukup sembulkan tombol & jalankan hook
+  if (panelLama === panelBaru && !instan) {
+    tabAktifSaatIni = targetId;
+    jalankanHookTab(targetId);
+    return;
+  }
+
+  // Sembunyikan panel lain yang tidak terlibat
+  document.querySelectorAll(".tab-panel").forEach((panel) => {
+    if (panel !== panelBaru && panel !== panelLama) {
+      panel.classList.remove("active");
+      bersihkanKelasAnimasiPanel(panel);
+    }
+  });
+
+  const arah = getArahGeserTab(tabAsal, targetId);
+  tabAktifSaatIni = targetId;
+
+  if (instan || !panelLama || panelLama === panelBaru) {
+    bersihkanKelasAnimasiPanel(panelBaru);
+    panelBaru.classList.add("active");
+    jalankanHookTab(targetId);
+    return;
+  }
+
+  sedangTransisiTab = true;
+  bersihkanKelasAnimasiPanel(panelLama);
+  bersihkanKelasAnimasiPanel(panelBaru);
+
+  // Panel baru tampil & meluncur halus sesuai arah (dari kanan jika geser ke kanan, dari kiri jika ke kiri)
+  panelBaru.classList.add("active");
+  panelBaru.classList.add(arah === "kanan" ? "wh3-slide-masuk-kanan" : "wh3-slide-masuk-kiri");
+
+  // Panel lama bergeser keluar searah lalu disembunyikan
+  panelLama.classList.add(arah === "kanan" ? "wh3-slide-keluar-kiri" : "wh3-slide-keluar-kanan");
+
+  jalankanHookTab(targetId);
+
+  timerTransisiTab = setTimeout(() => {
+    if (panelLama !== panelBaru) {
+      panelLama.classList.remove("active");
+    }
+    bersihkanKelasAnimasiPanel(panelLama);
+    bersihkanKelasAnimasiPanel(panelBaru);
+    sedangTransisiTab = false;
+  }, 340);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  pasangStyleAnimasiWH3();
+
+  // Pasang event klik otomatis pada setiap tombol navbar (.f-nav-btn) + getar ringan
+  document.querySelectorAll(".f-nav-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      getarGlobal("tab");
+      const tabTujuan = btn.dataset.tab;
+      if (tabTujuan) {
+        pindahTab(tabTujuan);
+      }
     });
-
-    localStorage.setItem("stok_wh3_hasil_cek_fisik", JSON.stringify(Array.from(rekapMap.values())));
-  } catch (err) {
-    console.warn("Gagal menyinkronkan hasil cek fisik:", err);
-  }
-}
-
-function simpanRiwayatKeStorage() {
-  try {
-    const data = Array.isArray(riwayatInput)
-      ? riwayatInput
-      : (Array.isArray(window.riwayatInput) ? window.riwayatInput : []);
-    localStorage.setItem(KEY_RIWAYAT_WH3, JSON.stringify(data));
-    sinkronkanHasilCekDariRiwayat();
-  } catch (err) {
-    console.warn("Gagal menyimpan riwayat input:", err);
-  }
-}
-
-function muatRiwayatKeMemori() {
-  try {
-    const raw = localStorage.getItem(KEY_RIWAYAT_WH3);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return;
-
-    if (typeof riwayatInput !== "undefined" && Array.isArray(riwayatInput)) {
-      riwayatInput.length = 0;
-      riwayatInput.push(...parsed);
-    } else {
-      window.riwayatInput = parsed;
-    }
-
-    sinkronkanHasilCekDariRiwayat();
-
-    if (typeof renderRiwayatInput === "function") {
-      renderRiwayatInput();
-    }
-    if (typeof window.sinkronkanWalletBodySplitWH3 === "function") {
-      window.sinkronkanWalletBodySplitWH3();
-    }
-  } catch (err) {
-    console.warn("Gagal memuat riwayat input:", err);
-  }
-}
-
-function terapkanRiwayatKeRows() {
-  if (!Array.isArray(rows) || !rows.length) return;
-  if (!Array.isArray(riwayatInput) || !riwayatInput.length) return;
-
-  rows.forEach((r) => {
-    r.fisik = 0;
-    r.sudahInput = false;
   });
 
-  riwayatInput.forEach((entry) => {
-    if (!entry) return;
-    const kode = String(entry.kode || "").trim().toUpperCase();
-    if (!kode) return;
-
-    const qty = Number(entry.qty || 0);
-    const rak = String(entry.rak || "-").trim().toUpperCase() || "-";
-    const tipe = entry.tipe || "BECERAN";
-    const idx = rows.findIndex((r) => String(r.kode || "").trim().toUpperCase() === kode);
-
-    if (idx >= 0) {
-      rows[idx].fisik = (Number(rows[idx].fisik) || 0) + (Number.isFinite(qty) ? qty : 0);
-      rows[idx].rak = rak;
-      rows[idx].tipe = tipe;
-      rows[idx].sudahInput = true;
-    } else {
-      rows.unshift({
-        kode,
-        bosnet: 0,
-        fisik: Number.isFinite(qty) ? qty : 0,
-        rak,
-        tipe,
-        sudahInput: true
-      });
-    }
-  });
-}
-
-function sinkronkanTampilanRiwayatDanStok() {
-  terapkanRiwayatKeRows();
-  if (typeof renderRiwayatInput === "function") renderRiwayatInput();
-  if (typeof refreshStats === "function") refreshStats();
-  if (typeof renderReview === "function") renderReview();
-  if (typeof renderSelisih === "function") renderSelisih();
-}
-
-function fokusKeRiwayatTerbaru() {
-  const container = document.getElementById("history-list");
-  if (!container) return;
-
-  const scrollKeBawah = () => {
-    container.scrollTop = container.scrollHeight;
-  };
-
-  scrollKeBawah();
-  requestAnimationFrame(() => {
-    scrollKeBawah();
-    setTimeout(scrollKeBawah, 50);
-  });
-}
-
-function renderRiwayatInput() {
-  const container = document.getElementById("history-list");
-  const counter = document.getElementById("history-count");
-  if (!container) return;
-
-  const totalRiwayat = riwayatInput.length;
-  if (counter) {
-    counter.textContent = totalRiwayat <= 3 ? `${totalRiwayat} / 3` : `${totalRiwayat} Riwayat`;
-  }
-
-  if (!totalRiwayat) {
-    container.innerHTML = `
-      <div class="history-meta" style="text-align:center;padding:8px 0;">
-        Belum ada riwayat input terbaru pada sesi ini.
-      </div>
-    `;
-    return;
-  }
-
-  container.innerHTML = riwayatInput.map((item, index) => {
-    const isNewest = index === totalRiwayat - 1;
-    return `
-      <div class="history-entry ${isNewest ? "is-newest" : ""}">
-        <div class="history-main">
-          <div class="history-title">${index + 1}. ${item.kode} • Qty ${item.qty} (${item.tipe})</div>
-          <div class="history-meta">Lokasi: ${item.rak}</div>
-        </div>
-        <div class="history-time">${item.jam}</div>
-      </div>
-    `;
-  }).join("");
-
-  fokusKeRiwayatTerbaru();
-}
-
-async function submitLapangan(e) {
-  e.preventDefault();
-  const kode = document.getElementById("f-kode").value.trim().toUpperCase();
-  const rak = (mode === "BECERAN"
-    ? document.getElementById("f-rak-beceran").value
-    : document.getElementById("f-rak-utuhan").value
-  ).trim().toUpperCase() || "-";
-
-  if (!kode) return;
-
-  // Pastikan master_barang sudah termuat bila user simpan dalam mode UTUHAN
-  if (mode === "UTUHAN" && (!masterBarangMap || masterBarangMap.size === 0) && typeof muatMasterBarangOffline === "function") {
-    await muatMasterBarangOffline();
-  }
-
-  const idx = rows.findIndex(r => String(r.kode || "").toUpperCase() === kode);
-  const qty = mode === "BECERAN"
-    ? Number(document.getElementById("f-qty").value || 0)
-    : (typeof ambilQtyUtuhanMasterBarang === "function" ? ambilQtyUtuhanMasterBarang(kode) : 0);
-
-  if (mode === "UTUHAN" && (!Number.isFinite(qty) || qty <= 0)) {
-    if (typeof toast === "function") {
-      toast(`Qty utuhan master_barang untuk ${kode} belum tersedia / 0`);
-    }
-    return;
-  }
-
-  if (idx >= 0) {
-    const fisikSebelumnya = rows[idx].sudahInput ? (Number(rows[idx].fisik) || 0) : 0;
-    rows[idx].fisik = fisikSebelumnya + qty;
-    rows[idx].rak = rak;
-    rows[idx].tipe = mode;
-    rows[idx].sudahInput = true;
-  } else {
-    rows.unshift({
-      kode,
-      bosnet: 0,
-      fisik: qty,
-      rak,
-      tipe: mode,
-      sudahInput: true
-    });
-  }
-
-  const jam = new Date().toTimeString().slice(0, 8);
-  riwayatInput.push({ kode, qty, rak, tipe: mode, jam });
-  simpanRiwayatKeStorage();
-
-  if (typeof renderRiwayatInput === "function") renderRiwayatInput();
-  if (typeof refreshStats === "function") refreshStats();
-  if (typeof window.sinkronkanWalletBodySplitWH3 === "function") {
-    await window.sinkronkanWalletBodySplitWH3();
-  }
-  if (typeof renderReview === "function") renderReview();
-  if (typeof renderSelisih === "function") renderSelisih();
-
-  const itemTerupdate = rows.find(r => String(r.kode || "").toUpperCase() === kode);
-  if (typeof perbaruiLabelInfoKode === "function") {
-    perbaruiLabelInfoKode(itemTerupdate);
-  }
-
-  resetForm();
-  if (typeof toast === "function") {
-    toast(`Tersimpan: ${kode} (${mode === "UTUHAN" ? "Utuhan • " + qty : qty})`);
-  }
-}
-
-function refreshStats() {
-  let ok = 0, diffCount = 0;
-
-  rows.forEach(r => {
-    const sudahDiinput = Boolean(r.sudahInput);
-    if (!sudahDiinput) return;
-
-    const fisikAngka = Number(r.fisik || 0);
-    const bosnetAngka = Number(r.bosnet || 0);
-    const d = fisikAngka - bosnetAngka;
-    if (d === 0) ok++;
-    else diffCount++;
+  // Efek getar global ringan saat klik tombol/kontrol interaktif di aplikasi
+  document.addEventListener("click", (e) => {
+    if (sedangTransisiTab && e.target.closest(".f-nav-btn")) return;
+    const targetInteraktif = e.target.closest(
+      "button, [role='button'], .chip, .saran-item, .mode-btn"
+    );
+    if (!targetInteraktif || targetInteraktif.disabled) return;
+    if (targetInteraktif.classList.contains("f-nav-btn")) return;
+    getarGlobal("tap");
   });
 
-  const elTotal = document.getElementById("m-total");
-  const elOk = document.getElementById("m-ok");
-  const elDiff = document.getElementById("m-diff");
-  if (elTotal) elTotal.textContent = rows.length;
-  if (elOk) elOk.textContent = ok;
-  if (elDiff) elDiff.textContent = diffCount;
-}
+  // Pastikan tab awal aktif secara instan saat load pertama
+  const tombolAktifAwal = document.querySelector(".f-nav-btn.active");
+  const tabAwal = tombolAktifAwal?.dataset?.tab || "input";
+  pindahTab(tabAwal, { instan: true });
+});
 
-function setChip(nextChip, el) {
-  chip = nextChip;
-  document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
-  if (el) el.classList.add("active");
-  renderReview();
-}
 
-function renderReview() {
-  const q = (document.getElementById("q-review")?.value || "").trim().toUpperCase();
-  const list = document.getElementById("list-review");
-  if (!list) return;
+// ============================================================================
+// MODUL 2: PENGATURAN MASTER DATA WH-3 & UPLOAD KE MASTER STOK
+// ============================================================================
 
-  const items = rows.filter(r => {
-    const d = r.fisik - r.bosnet;
-    const okChip = chip === "ALL" || (chip === "SESUAI" && d === 0) || (chip === "SELISIH" && d !== 0);
-    const okQ = !q || r.kode.includes(q) || r.rak.toUpperCase().includes(q);
-    return okChip && okQ;
-  });
-
-  if (!items.length) {
-    list.innerHTML = `<div class="row-sub" style="text-align:center;padding:14px;">Tidak ada data cocok.</div>`;
-    return;
-  }
-
-  list.innerHTML = items.map(r => {
-    const d = r.fisik - r.bosnet;
-    const isOk = d === 0;
-    const dTxt = d > 0 ? `+${d}` : `${d}`;
-    return `
-      <div class="row-card">
-        <div>
-          <div class="row-code">${r.kode}</div>
-          <div class="row-sub">Rak ${r.rak} • ${r.tipe} • BOS ${r.bosnet}</div>
-        </div>
-        <div class="row-right">
-          <div class="row-qty">Fisik ${r.fisik}</div>
-          <span class="pill-badge ${isOk ? "pill-ok" : "pill-diff"}">
-            ${isOk ? "SESUAI" : `SELISIH ${dTxt}`}
-          </span>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-function renderSelisih() {
-  const list = document.getElementById("list-selisih");
-  if (!list) return;
-
-  const items = rows.filter(r => (r.fisik - r.bosnet) !== 0);
-  if (!items.length) {
-    list.innerHTML = `<div class="row-sub" style="text-align:center;padding:14px;">Semua item sesuai.</div>`;
-    return;
-  }
-
-  list.innerHTML = items.map(r => {
-    const d = r.fisik - r.bosnet;
-    const dTxt = d > 0 ? `+${d}` : `${d}`;
-    return `
-      <div class="row-card">
-        <div>
-          <div class="row-code">${r.kode}</div>
-          <div class="row-sub">Rak ${r.rak} • BOS ${r.bosnet} → Fisik ${r.fisik}</div>
-        </div>
-        <div class="row-right">
-          <div class="row-qty" style="color:var(--warn-text);">${dTxt}</div>
-          <span class="pill-badge pill-diff">SELISIH</span>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-function changeDate(v) {
-  if (!v) return;
-  const elPeriod = document.getElementById("card-period");
-  if (elPeriod) elPeriod.textContent = `Master Stok: ${v}`;
-  toast(`Tanggal: ${v}`);
-}
-
-function resetSample() {
-  rows = JSON.parse(JSON.stringify(SAMPLE));
-  riwayatInput = [];
-  renderRiwayatInput();
-  refreshStats();
-  renderReview();
-  renderSelisih();
-  toast("Data contoh direset");
-}
-
-refreshStats();
-renderReview();
-renderSelisih();
-
-// BLOK PENGATURAN MASTER DATA WH-3 //
 (function () {
   const DB_URL = "https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app";
 
-  const KEY_MASTER_META = "stok_wh3_master_meta";
-  const KEY_BARANG_META = "stok_wh3_master_barang_meta";
-  const KEY_HASIL_CEK   = "stok_wh3_hasil_cek_fisik";
+  const KEY_MASTER_META  = "stok_wh3_master_meta";
+  const KEY_BARANG_META  = "stok_wh3_master_barang_meta";
+  const KEY_HASIL_CEK    = "stok_wh3_hasil_cek_fisik";
+  const KEY_RIWAYAT_SESI = "stok_wh3_riwayat_input_sesi";
 
   const IDB_NAME  = "stok_wh3_offline_db";
   const IDB_STORE = "master_stok";
 
-  function formatSlash(yyyymmdd) {
-    if (!/^\d{8}$/.test(yyyymmdd)) return yyyymmdd || "-";
-    return `${yyyymmdd.slice(6, 8)}/${yyyymmdd.slice(4, 6)}/${yyyymmdd.slice(0, 4)}`;
-  }
-
-  function hitungRecord(data) {
-    if (!data) return 0;
-    if (Array.isArray(data)) return data.length;
-    if (typeof data === "object") return Object.keys(data).length;
-    return 0;
-  }
-
-  function notifyToast(msg) {
-    if (typeof window.toast === "function") {
-      window.toast(msg);
-    } else {
-      alert(msg);
-    }
-  }
+  let idbPromise = null;
 
   function bukaIDB() {
-    return new Promise((resolve, reject) => {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve, reject) => {
       if (!("indexedDB" in window)) {
         reject(new Error("IndexedDB tidak tersedia"));
         return;
@@ -885,8 +309,12 @@ renderSelisih();
         }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onerror = () => {
+        idbPromise = null;
+        reject(req.error);
+      };
     });
+    return idbPromise;
   }
 
   async function idbPut(key, val) {
@@ -905,7 +333,7 @@ renderSelisih();
       return await new Promise((resolve, reject) => {
         const tx = db.transaction(IDB_STORE, "readonly");
         const req = tx.objectStore(IDB_STORE).get(key);
-        req.onsuccess = () => resolve(req.result || null);
+        req.onsuccess = () => resolve(req.result ?? null);
         req.onerror = () => reject(req.error);
       });
     } catch (_) {
@@ -923,6 +351,47 @@ renderSelisih();
         tx.onerror = () => reject(tx.error);
       });
     } catch (_) {}
+  }
+
+  function formatSlash(yyyymmdd) {
+    if (!/^\d{8}$/.test(yyyymmdd)) return yyyymmdd || "-";
+    return `${yyyymmdd.slice(6, 8)}/${yyyymmdd.slice(4, 6)}/${yyyymmdd.slice(0, 4)}`;
+  }
+
+  function hitungRecord(data) {
+    if (!data) return 0;
+    if (Array.isArray(data)) return data.length;
+    if (typeof data === "object") return Object.keys(data).length;
+    return 0;
+  }
+
+  function parseAngka(val) {
+    if (val === undefined || val === null || val === "" || val === "-") return null;
+    if (typeof val === "number") return Number.isFinite(val) ? val : null;
+    const cleaned = String(val).trim().replace(/\s+/g, "");
+    if (!cleaned || cleaned === "-") return null;
+    const normalized = /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)
+      ? cleaned.replace(/\./g, "").replace(",", ".")
+      : cleaned.replace(",", ".");
+    const num = Number(normalized);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function notifyToast(msg, tipeGetar = "tap") {
+    if (typeof window.getarGlobal === "function") {
+      window.getarGlobal(tipeGetar);
+    }
+    if (typeof window.toast === "function") {
+      window.toast(msg);
+    } else {
+      const toastEl = document.getElementById("toast");
+      if (toastEl) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(notifyToast._t);
+        notifyToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+    }
   }
 
   function getHasilCekLokal() {
@@ -950,12 +419,115 @@ renderSelisih();
     }
   }
 
+  /**
+   * Gabungkan item hasil cek fisik ke struktur master stok (array atau map objek)
+   * dan kembalikan { masterTerupdate, patchMap }.
+   */
+  function gabungkanHasilCekKeMasterStok(stokRaw, antreanCek) {
+    const isArray = Array.isArray(stokRaw);
+    const masterClone = isArray
+      ? stokRaw.map((item) => (item && typeof item === "object" ? { ...item } : item))
+      : (stokRaw && typeof stokRaw === "object"
+          ? Object.fromEntries(
+              Object.entries(stokRaw).map(([k, v]) => [k, v && typeof v === "object" ? { ...v } : v])
+            )
+          : []);
+
+    const cekByKode = new Map();
+    antreanCek.forEach((entry) => {
+      if (!entry || typeof entry !== "object") return;
+      const kode = String(entry.kode || entry.KODE || entry.kode_barang || "").trim().toUpperCase();
+      if (!kode) return;
+      const qtyFisik = parseAngka(entry.qty_fisik ?? entry.qtyFisik ?? entry.qty) ?? 0;
+      const rak = String(entry.rak || entry.RAK || "-").trim().toUpperCase() || "-";
+      const tipe = String(entry.tipe || entry.mode || "BECERAN").trim().toUpperCase();
+      const jam = String(entry.jam || new Date().toTimeString().slice(0, 8));
+      cekByKode.set(kode, { kode, qtyFisik, rak, tipe, jam });
+    });
+
+    const patchMap = {};
+    const kodeTerisi = new Set();
+
+    const perbaruiObjekItem = (item, fallbackKey) => {
+      if (!item || typeof item !== "object") return item;
+      const kodeItem = String(
+        item.kode || item.KODE || item.kode_barang || item.kodeBarang || fallbackKey || ""
+      )
+        .trim()
+        .toUpperCase();
+      const cek = cekByKode.get(kodeItem);
+      if (!cek) return item;
+
+      kodeTerisi.add(kodeItem);
+
+      const bosnet = parseAngka(item.bosnet ?? item.BOSNET ?? item.stok ?? item.STOK ?? item.qty_sistem) ?? 0;
+      const fisikLama = parseAngka(item.fisik ?? item.FISIK ?? item.qty_fisik) ?? 0;
+      const fisikBaru = fisikLama + cek.qtyFisik;
+      const selisihBaru = fisikBaru - bosnet;
+
+      item.fisik = fisikBaru;
+      item.qty_fisik = fisikBaru;
+      item.selisih = selisihBaru;
+      item.rak = cek.rak !== "-" ? cek.rak : (item.rak || "-");
+      item.tipe_input = cek.tipe;
+      item.keterangan = "SUDAH DIINPUT";
+      item.sudahInput = true;
+      item.diinput = true;
+      item.updatedAt = new Date().toISOString();
+
+      if (fallbackKey) {
+        patchMap[fallbackKey] = { ...item };
+      }
+      return item;
+    };
+
+    if (isArray) {
+      masterClone.forEach((item, i) => perbaruiObjekItem(item, String(i)));
+    } else if (masterClone && typeof masterClone === "object") {
+      Object.entries(masterClone).forEach(([key, val]) => {
+        if (val && typeof val === "object") {
+          perbaruiObjekItem(val, key);
+        }
+      });
+    }
+
+    // Jika ada kode hasil input yang belum ada di master stok, tambahkan
+    cekByKode.forEach((cek, kode) => {
+      if (kodeTerisi.has(kode)) return;
+      const itemBaru = {
+        kode,
+        bosnet: 0,
+        fisik: cek.qtyFisik,
+        qty_fisik: cek.qtyFisik,
+        selisih: cek.qtyFisik,
+        rak: cek.rak,
+        tipe_input: cek.tipe,
+        keterangan: "SUDAH DIINPUT",
+        sudahInput: true,
+        diinput: true,
+        updatedAt: new Date().toISOString()
+      };
+      if (isArray) {
+        masterClone.unshift(itemBaru);
+      } else {
+        masterClone[kode] = itemBaru;
+      }
+      patchMap[kode] = itemBaru;
+    });
+
+    return { masterTerupdate: masterClone, patchMap };
+  }
+
   async function refreshUIWH3() {
-    const stokMeta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
+    let stokMeta = null;
+    let barangMeta = null;
+    try {
+      stokMeta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
+      barangMeta = JSON.parse(localStorage.getItem(KEY_BARANG_META) || "null");
+    } catch (_) {}
+
     const stokData = await idbGet("stok_harian");
     const blokData = await idbGet("stok_blok");
-
-    const barangMeta = JSON.parse(localStorage.getItem(KEY_BARANG_META) || "null");
     const barangData = await idbGet("master_barang");
 
     const hasil = getHasilCekLokal();
@@ -1013,7 +585,6 @@ renderSelisih();
       subUploadEl.textContent = `${belumUpload.length} data hasil cek fisik siap diunggah`;
     }
 
-    // Detail panel
     const metaTglEl = document.getElementById("wh3-meta-tanggal");
     const metaNodeEl = document.getElementById("wh3-meta-node");
     const metaJmlEl = document.getElementById("wh3-meta-jumlah");
@@ -1043,6 +614,8 @@ renderSelisih();
     }
   }
 
+  window.refreshUIWH3 = refreshUIWH3;
+
   /* --- 1. DOWNLOAD MASTER STOK & BLOK (HARIAN) --- */
   window.bukaModalMasterStokWH3 = async function () {
     const modal = document.getElementById("wh3-modal-master-stok");
@@ -1068,7 +641,10 @@ renderSelisih();
         return;
       }
 
-      const metaAktif = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
+      let metaAktif = null;
+      try {
+        metaAktif = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
+      } catch (_) {}
 
       listEl.innerHTML = tanggalList.map((yyyymmdd) => {
         const isAktif = metaAktif && metaAktif.tanggal === yyyymmdd;
@@ -1109,7 +685,6 @@ renderSelisih();
     try {
       const nodeKey = `stokwh3_${yyyymmdd}`;
 
-      // Tarik data stok harian (stok_wh3) dan akumulasi stok blok (stok_blok) bersamaan
       const [resStok, resBlok] = await Promise.all([
         fetch(`${DB_URL}/stok_wh3/${nodeKey}.json`),
         fetch(`${DB_URL}/stok_blok.json`)
@@ -1140,14 +715,14 @@ renderSelisih();
 
       await refreshUIWH3();
       window.tutupModalMasterStokWH3();
-      notifyToast(`Master Stok & Blok (${meta.tanggalFormatted}) tersimpan offline`);
+      notifyToast(`Master Stok & Blok (${meta.tanggalFormatted}) tersimpan offline`, "sukses");
 
       window.dispatchEvent(new CustomEvent("stok_wh3:masterStokDownloaded", {
         detail: { meta, data: payloadStok, blok: payloadBlok || {} }
       }));
     } catch (err) {
       console.error(err);
-      notifyToast(`Gagal mengunduh master stok & blok ${formatSlash(yyyymmdd)}`);
+      notifyToast(`Gagal mengunduh master stok & blok ${formatSlash(yyyymmdd)}`, "gagal");
     } finally {
       if (btnEl) {
         btnEl.disabled = false;
@@ -1179,14 +754,14 @@ renderSelisih();
       await idbPut("master_barang", payloadBarang);
 
       await refreshUIWH3();
-      notifyToast(`Master Barang Aktif (${hitungRecord(payloadBarang)} kode) tersimpan di perangkat`);
+      notifyToast(`Master Barang Aktif (${hitungRecord(payloadBarang)} kode) tersimpan di perangkat`, "sukses");
 
       window.dispatchEvent(new CustomEvent("stok_wh3:masterBarangDownloaded", {
         detail: { meta: metaBarang, data: payloadBarang }
       }));
     } catch (err) {
       console.error(err);
-      notifyToast("Gagal mengunduh master_barang. Cek koneksi internet.");
+      notifyToast("Gagal mengunduh master_barang. Cek koneksi internet.", "gagal");
     } finally {
       if (btnEl) btnEl.disabled = false;
       if (labelEl) labelEl.textContent = teksAwal;
@@ -1207,7 +782,9 @@ renderSelisih();
     await idbDelete("stok_harian");
     await idbDelete("stok_blok");
     await refreshUIWH3();
-    notifyToast("Master stok & blok harian WH-3 dihapus");
+    notifyToast("Master stok & blok harian WH-3 dihapus", "peringatan");
+
+    window.dispatchEvent(new CustomEvent("stok_wh3:masterStokCleared"));
   };
 
   window.hapusMasterBarangOfflineWH3 = async function () {
@@ -1215,33 +792,196 @@ renderSelisih();
     localStorage.removeItem(KEY_BARANG_META);
     await idbDelete("master_barang");
     await refreshUIWH3();
-    notifyToast("Master Barang dihapus (Status: Nonaktif)");
+    notifyToast("Master Barang dihapus (Status: Nonaktif)", "peringatan");
+
+    window.dispatchEvent(new CustomEvent("stok_wh3:masterBarangCleared"));
   };
 
-  /* --- 4. UPLOAD DATA STOK --- */
-  window.uploadDataStokWH3 = async function () {
-    const meta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
-    const tgl = (meta && meta.tanggal) || new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  /* --- 4. MODAL PRATINJAU & UPLOAD DATA STOK KE MASTER STOK --- */
+  const ID_MODAL_UPLOAD_WH3 = "wh3-modal-upload-stok";
+
+  function pastikanModalUploadWH3() {
+    let modal = document.getElementById(ID_MODAL_UPLOAD_WH3);
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = ID_MODAL_UPLOAD_WH3;
+    modal.style.cssText = [
+      "display:none",
+      "position:fixed",
+      "inset:0",
+      "z-index:9999",
+      "background:rgba(15,23,42,0.55)",
+      "backdrop-filter:blur(3px)",
+      "align-items:center",
+      "justify-content:center",
+      "padding:16px"
+    ].join(";");
+
+    modal.innerHTML = `
+      <div style="width:100%;max-width:440px;max-height:84vh;background:#ffffff;border-radius:16px;box-shadow:0 20px 45px rgba(15,23,42,0.28);display:flex;flex-direction:column;overflow:hidden;font-family:inherit;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #e2e8f0;">
+          <div style="font-size:13px;font-weight:800;color:#0f172a;letter-spacing:0.02em;text-transform:uppercase;">
+            ☁️ KONFIRMASI UPLOAD DATA STOK WH-3
+          </div>
+          <button type="button" onclick="tutupModalUploadStokWH3()" aria-label="Tutup" style="width:28px;height:28px;border-radius:8px;border:none;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;cursor:pointer;line-height:1;">
+            ×
+          </button>
+        </div>
+
+        <div id="wh3-upload-modal-info" style="padding:12px 16px 8px;font-size:12px;color:#475569;line-height:1.45;">
+          Periksa daftar hasil cek fisik di bawah ini sebelum diunggah ke Master Stok aktif:
+        </div>
+
+        <div id="wh3-list-data-upload" style="padding:4px 16px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;flex:1;">
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;">
+          <button type="button" onclick="tutupModalUploadStokWH3()" style="padding:7px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-size:12px;font-weight:700;cursor:pointer;">
+            Batal
+          </button>
+          <button type="button" id="wh3-btn-konfirmasi-upload" onclick="eksekusiUploadDataStokWH3(this)" style="padding:7px 14px;border-radius:8px;border:none;background:#2563eb;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">
+            Upload Data
+          </button>
+        </div>
+      </div>
+    `;
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) {
+        window.tutupModalUploadStokWH3();
+      }
+    });
+
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  window.tutupModalUploadStokWH3 = function () {
+    const modal = document.getElementById(ID_MODAL_UPLOAD_WH3);
+    if (modal) modal.style.display = "none";
+  };
+
+  window.bukaModalUploadStokWH3 = async function () {
+    const modal = pastikanModalUploadWH3();
+    const infoEl = document.getElementById("wh3-upload-modal-info");
+    const listEl = document.getElementById("wh3-list-data-upload");
+    const btnUploadEl = document.getElementById("wh3-btn-konfirmasi-upload");
+
+    let meta = null;
+    try {
+      meta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
+    } catch (_) {}
+
+    const semua = getHasilCekLokal();
+    const antrean = semua.filter((x) => !x || !x.uploaded);
+
+    modal.style.display = "flex";
+
+    const labelMaster = (meta && meta.tanggalFormatted)
+      ? `Master Stok Aktif: <b>${meta.tanggalFormatted}</b> (${meta.nodeKey || "stokwh3_" + meta.tanggal})`
+      : `<span style="color:#dc2626;font-weight:700;">Belum ada Master Stok aktif (unduh dulu di pengaturan)</span>`;
+
+    if (infoEl) {
+      infoEl.innerHTML = `${labelMaster}<br>Total data siap diunggah: <b>${antrean.length}</b> item`;
+    }
+
+    if (btnUploadEl) {
+      btnUploadEl.disabled = !antrean.length || !meta || !meta.tanggal;
+      btnUploadEl.style.opacity = btnUploadEl.disabled ? "0.5" : "1";
+    }
+
+    if (!listEl) return;
+
+    if (!antrean.length) {
+      listEl.innerHTML = `
+        <div style="padding:18px 12px;border:1px dashed #cbd5e1;border-radius:10px;text-align:center;font-size:12px;color:#64748b;">
+          Tidak ada data hasil cek fisik baru yang siap diunggah.
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = antrean.map((item, idx) => {
+      const kode = String(item.kode || item.KODE || item.kode_barang || "-").toUpperCase();
+      const qty = parseAngka(item.qty_fisik ?? item.qtyFisik ?? item.qty) ?? 0;
+      const rak = String(item.rak || item.RAK || "-").toUpperCase();
+      const tipe = String(item.tipe || item.mode || "BECERAN").toUpperCase();
+      const jam = String(item.jam || "-");
+
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
+          <div>
+            <div style="font-size:12px;font-weight:700;color:#0f172a;">
+              ${idx + 1}. ${kode} • Qty ${qty.toLocaleString("id-ID")} (${tipe})
+            </div>
+            <div style="font-size:11px;color:#64748b;margin-top:2px;">
+              Rak: ${rak} • Jam: ${jam}
+            </div>
+          </div>
+          <span style="padding:4px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:700;white-space:nowrap;">
+            SIAP UPLOAD
+          </span>
+        </div>
+      `;
+    }).join("");
+  };
+
+  window.eksekusiUploadDataStokWH3 = async function (btnEl) {
+    let meta = null;
+    try {
+      meta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
+    } catch (_) {}
+
+    const stokOffline = await idbGet("stok_harian");
+    if (!meta || !meta.tanggal || !stokOffline) {
+      notifyToast("Unduh & aktifkan Master Stok WH-3 terlebih dahulu sebelum upload", "peringatan");
+      return;
+    }
+
     const semua = getHasilCekLokal();
     const antrean = semua.filter((x) => !x || !x.uploaded);
 
     if (!antrean.length) {
-      notifyToast("Tidak ada data cek fisik baru untuk diunggah");
+      notifyToast("Tidak ada data cek fisik baru untuk diunggah", "peringatan");
+      window.tutupModalUploadStokWH3();
       return;
     }
 
+    const teksAwal = btnEl ? btnEl.textContent : "Upload Data";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "Mengunggah...";
+    }
+
+    const tgl = meta.tanggal;
+    const nodeKey = meta.nodeKey || `stokwh3_${tgl}`;
+
     try {
-      const res = await fetch(`${DB_URL}/stok_wh3_opname/opnamewh3_${tgl}.json`, {
+      const { masterTerupdate, patchMap } = gabungkanHasilCekKeMasterStok(stokOffline, antrean);
+      await idbPut("stok_harian", masterTerupdate);
+
+      const resLog = await fetch(`${DB_URL}/stok_wh3_opname/opnamewh3_${tgl}.json`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           gudang: "WH-3",
           tanggalMaster: tgl,
+          nodeKey,
           uploadedAt: new Date().toISOString(),
           items: antrean
         })
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!resLog.ok) throw new Error(`HTTP Opname ${resLog.status}`);
+
+      if (Object.keys(patchMap).length > 0) {
+        const resPatch = await fetch(`${DB_URL}/stok_wh3/${nodeKey}.json`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patchMap)
+        });
+        if (!resPatch.ok) throw new Error(`HTTP Patch Master ${resPatch.status}`);
+      }
 
       const updated = semua.map((x) => ({
         ...x,
@@ -1249,39 +989,117 @@ renderSelisih();
         uploadedAt: x.uploaded ? x.uploadedAt : new Date().toISOString()
       }));
       localStorage.setItem(KEY_HASIL_CEK, JSON.stringify(updated));
+
       await refreshUIWH3();
-      notifyToast(`Berhasil upload ${antrean.length} data stok WH-3`);
+      window.tutupModalUploadStokWH3();
+      notifyToast(`Berhasil mengisi ${antrean.length} data input fisik ke Master Stok (${meta.tanggalFormatted})`, "sukses");
+
+      window.dispatchEvent(new CustomEvent("stok_wh3:hasilCekUploadedToMaster", {
+        detail: { meta, data: masterTerupdate, uploadedCount: antrean.length }
+      }));
     } catch (err) {
       console.error(err);
-      notifyToast("Gagal upload data stok WH-3");
+      notifyToast("Gagal mengunggah hasil input fisik ke Master Stok", "gagal");
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = teksAwal;
+      }
     }
   };
 
-  // Helper publik untuk tab Input / Review / Selisih
+  window.uploadDataStokWH3 = window.bukaModalUploadStokWH3;
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const pemicuUpload = document.querySelector(
+      '[onclick*="uploadDataStokWH3"], #wh3-btn-upload-stok, [data-action="upload-stok-wh3"]'
+    );
+    if (pemicuUpload && !pemicuUpload.hasAttribute("onclick")) {
+      pemicuUpload.addEventListener("click", (e) => {
+        e.preventDefault();
+        window.bukaModalUploadStokWH3();
+      });
+    }
+  });
+
+  // Helper publik untuk modul tab Input / Review / Selisih
   window.getMasterStokWH3Offline = async function () {
-    const meta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
+    let meta = null;
+    try {
+      meta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
+    } catch (_) {}
     const stok = await idbGet("stok_harian");
     const blok = await idbGet("stok_blok");
     return { meta, stok, blok };
   };
 
   window.getMasterBarangWH3Offline = async function () {
-    const meta = JSON.parse(localStorage.getItem(KEY_BARANG_META) || "null");
+    let meta = null;
+    try {
+      meta = JSON.parse(localStorage.getItem(KEY_BARANG_META) || "null");
+    } catch (_) {}
     const data = await idbGet("master_barang");
     const aktif = Boolean(data && hitungRecord(data) > 0);
     return { aktif, meta, data };
   };
 
+  window.getRiwayatInputWH3Lokal = function () {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY_RIWAYAT_SESI) || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  };
+
   document.addEventListener("DOMContentLoaded", refreshUIWH3);
 })();
 
-// SINKRONISASI TAB INPUT DENGAN MASTER STOK OFFLINE WH-3 //
+window.kembaliKeMenuUtama = function () {
+    if (typeof window.getarGlobal === "function") {
+      window.getarGlobal("tap");
+    }
+
+    if (typeof window.parent?.tutupSubPageStomo === "function") {
+      window.parent.tutupSubPageStomo();
+      return;
+    }
+
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "CLOSE_SUBAPP" }, "*");
+      return;
+    }
+
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.href = "../index.html";
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const btnMenuUtama = document.querySelector(
+      '[onclick*="kembaliKeMenuUtama"], #btn-kembali-menu-utama, [data-action="kembali-menu-utama"]'
+    );
+    if (btnMenuUtama && !btnMenuUtama.hasAttribute("onclick")) {
+      btnMenuUtama.addEventListener("click", (e) => {
+        e.preventDefault();
+        window.kembaliKeMenuUtama();
+      });
+    }
+  });
+
+
+
+  // ============================================================================
+// MODUL 3A: SINKRONISASI HEADER PERIODE MASTER STOK (#card-period)
+// ============================================================================
+
 (function () {
   const KEY_MASTER_META = "stok_wh3_master_meta";
-  const DEFAULT_PERIODE_WH3 = ""; // siklus sekali pakai: download -> input -> upload -> reset
   const NAMA_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
-  function parseTanggalYYYYMMDD(raw) {
+  function parseTanggalWH3(raw) {
     if (!raw) return null;
     const digits = String(raw).replace(/\D/g, "");
     if (digits.length !== 8) return null;
@@ -1300,7 +1118,6 @@ renderSelisih();
     }
 
     return {
-      dt,
       hari: NAMA_HARI[dt.getDay()],
       dd: String(tanggal).padStart(2, "0"),
       mm: String(bulan).padStart(2, "0"),
@@ -1308,8 +1125,8 @@ renderSelisih();
     };
   }
 
-  function formatLabelMasterStok(raw) {
-    const info = parseTanggalYYYYMMDD(raw);
+  function formatLabelPeriodeWH3(raw) {
+    const info = parseTanggalWH3(raw);
     if (!info) return "Belum Ada Master Stok";
     return `${info.hari}, ${info.dd}/${info.mm}/${info.yyyy}`;
   }
@@ -1318,7 +1135,7 @@ renderSelisih();
     const periodEl = document.getElementById("card-period");
     if (!periodEl) return;
 
-    let sumberTanggal = DEFAULT_PERIODE_WH3;
+    let sumberTanggal = "";
     try {
       const meta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
       if (meta && meta.tanggal) {
@@ -1326,21 +1143,18 @@ renderSelisih();
       }
     } catch (_) {}
 
-    periodEl.textContent = `Master Stok Aktif : ${formatLabelMasterStok(sumberTanggal)}`;
+    periodEl.textContent = `Master Stok Aktif : ${formatLabelPeriodeWH3(sumberTanggal)}`;
   };
 
   document.addEventListener("DOMContentLoaded", () => {
     window.sinkronkanCardPeriodWH3();
-
-    const btnHapusStok = document.querySelector('button[onclick="hapusMasterStokOfflineWH3()"]');
-    if (btnHapusStok) {
-      btnHapusStok.addEventListener("click", () => {
-        setTimeout(() => window.sinkronkanCardPeriodWH3(), 150);
-      });
-    }
   });
 
   window.addEventListener("stok_wh3:masterStokDownloaded", () => {
+    window.sinkronkanCardPeriodWH3();
+  });
+
+  window.addEventListener("stok_wh3:masterStokCleared", () => {
     window.sinkronkanCardPeriodWH3();
   });
 
@@ -1351,7 +1165,10 @@ renderSelisih();
   });
 })();
 
-// SINKRONISASI WALLET BODY SPLIT TAB INPUT WH-3 //
+// ============================================================================
+// MODUL 3B: KARTU WALLET BODY SPLIT & REKAP SELISIH
+// ============================================================================
+
 (function () {
   const KEY_MASTER_META = "stok_wh3_master_meta";
   const KEY_HASIL_CEK   = "stok_wh3_hasil_cek_fisik";
@@ -1400,10 +1217,12 @@ renderSelisih();
   function toList(raw) {
     if (!raw) return [];
     if (Array.isArray(raw)) return raw;
-    if (typeof raw === "object") return Object.entries(raw).map(([k, v]) => {
-      if (v && typeof v === "object") return { _key: k, ...v };
-      return { _key: k, kode: k, bosnet: v };
-    });
+    if (typeof raw === "object") {
+      return Object.entries(raw).map(([k, v]) => {
+        if (v && typeof v === "object") return { _key: k, ...v };
+        return { _key: k, kode: k, bosnet: v };
+      });
+    }
     return [];
   }
 
@@ -1417,6 +1236,12 @@ renderSelisih();
       : cleaned.replace(",", ".");
     const num = Number(normalized);
     return Number.isFinite(num) ? num : null;
+  }
+
+  function formatAngkaId(num) {
+    const n = Number(num);
+    if (!Number.isFinite(n)) return "0";
+    return Math.round(n).toLocaleString("id-ID");
   }
 
   function getKodeItem(item) {
@@ -1454,6 +1279,7 @@ renderSelisih();
           mapBlok.set(kodeLangsung, (mapBlok.get(kodeLangsung) || 0) + qtyLangsung);
           return;
         }
+
         Object.entries(node).forEach(([k, v]) => {
           const keyUpper = String(k || "").trim().toUpperCase();
           if (typeof v === "number" && Number.isFinite(v)) {
@@ -1481,7 +1307,9 @@ renderSelisih();
     const map = new Map();
     try {
       const raw = JSON.parse(localStorage.getItem(KEY_HASIL_CEK) || "[]");
-      const daftar = Array.isArray(raw) ? raw : (raw && typeof raw === "object" ? Object.values(raw) : []);
+      const daftar = Array.isArray(raw)
+        ? raw
+        : (raw && typeof raw === "object" ? Object.values(raw) : []);
       daftar.forEach((entry) => {
         if (!entry || typeof entry !== "object") return;
         const kode = getKodeItem(entry);
@@ -1493,21 +1321,14 @@ renderSelisih();
 
   function isSudahDihitungAtauDiinput(item, blokQty, cek) {
     if (cek) {
-      const qtyCek = parseAngka(
-        cek.qty_fisik ?? cek.qtyFisik ?? cek.total ?? cek.TOTAL ?? cek.qty
-      );
+      const qtyCek = parseAngka(cek.qty_fisik ?? cek.qtyFisik ?? cek.total ?? cek.TOTAL ?? cek.qty);
       if (qtyCek !== null && qtyCek > 0) return true;
       if (cek.sudahInput === true || cek.diinput === true) return true;
     }
 
     const ket = getKeteranganItem(item);
-    if (ket === "BELUM DIHITUNG" || ket === "BELUM DIINPUT") {
-      return false;
-    }
-
-    if (ket && ket !== "-") {
-      return true;
-    }
+    if (ket === "BELUM DIHITUNG" || ket === "BELUM DIINPUT") return false;
+    if (ket && ket !== "-") return true;
 
     const totalMaster = parseAngka(item.total ?? item.TOTAL) ?? 0;
     const beceranMaster = parseAngka(item.beceran ?? item.BECERAN) ?? 0;
@@ -1559,14 +1380,17 @@ renderSelisih();
     let selisihPlus = 0;
     let selisihMinus = 0;
 
+    const kodeTerproses = new Set();
+
     stokList.forEach((item) => {
       const kode = getKodeItem(item);
+      if (kode) kodeTerproses.add(kode);
+
       const bosnet = parseAngka(
         item.bosnet ?? item.BOSNET ?? item.stok ?? item.STOK ?? item.qty_sistem
       ) ?? 0;
       const blokQty = kode ? (mapBlok.get(kode) ?? parseAngka(item.blok ?? item.BLOK) ?? 0) : 0;
-      const totalMaster = parseAngka(item.total ?? item.TOTAL) ?? 0;
-      const selisihMaster = parseAngka(item.selisih ?? item.SELISIH);
+      const selisihDb = parseAngka(item.selisih ?? item.SELISIH) ?? 0;
       const cek = kode ? cekMap.get(kode) : null;
 
       const sudahAda = isSudahDihitungAtauDiinput(item, blokQty, cek);
@@ -1574,22 +1398,17 @@ renderSelisih();
         itemBelumDiinput += 1;
       }
 
-      // Baseline selisih item dari data master/blok awal
-      const totalAktualMaster = blokQty > 0 ? blokQty : totalMaster;
-      const selisihDasar = selisihMaster !== null
-        ? selisihMaster
-        : (totalAktualMaster - bosnet);
-
-      // Jika ada selisih eksplisit di cek pakai itu;
-      // jika ada delta input baru dari riwayat/cek, tambahkan ke selisihDasar
-      const selisihCek = cek ? parseAngka(cek.selisih) : null;
-      const deltaCek = cek ? parseAngka(cek.delta) : null;
-
-      let selisihItem = selisihDasar;
-      if (selisihCek !== null) {
-        selisihItem = selisihCek;
-      } else if (deltaCek !== null) {
-        selisihItem = selisihDasar + deltaCek;
+      let selisihItem = selisihDb;
+      if (cek && cek.uploaded !== true) {
+        const deltaCek = parseAngka(cek.delta);
+        if (deltaCek !== null) {
+          selisihItem = deltaCek;
+        } else {
+          const qtyCek = parseAngka(cek.qty_fisik ?? cek.qtyFisik ?? cek.total ?? cek.TOTAL ?? cek.qty);
+          if (qtyCek !== null) {
+            selisihItem = qtyCek - bosnet;
+          }
+        }
       }
 
       totalSelisih += selisihItem;
@@ -1597,8 +1416,31 @@ renderSelisih();
       if (selisihItem < 0) selisihMinus += selisihItem;
     });
 
+    cekMap.forEach((cek, kode) => {
+      if (kodeTerproses.has(kode) || cek?.uploaded === true) return;
+      const deltaCek = parseAngka(cek.delta);
+      const qtyCek = parseAngka(cek.qty_fisik ?? cek.qtyFisik ?? cek.total ?? cek.TOTAL ?? cek.qty) ?? 0;
+      const selisihBaru = deltaCek !== null ? deltaCek : qtyCek;
+
+      totalSelisih += selisihBaru;
+      if (selisihBaru > 0) selisihPlus += selisihBaru;
+      if (selisihBaru < 0) selisihMinus += selisihBaru;
+    });
+
+    // Hitung juga inputan baru yang kodenya belum ada di master stok
+    cekMap.forEach((cek, kode) => {
+      if (kodeTerproses.has(kode)) return;
+      const deltaCek = parseAngka(cek.delta);
+      const qtyCek = parseAngka(cek.qty_fisik ?? cek.qtyFisik ?? cek.total ?? cek.TOTAL ?? cek.qty) ?? 0;
+      const selisihBaru = deltaCek !== null ? deltaCek : qtyCek;
+
+      totalSelisih += selisihBaru;
+      if (selisihBaru > 0) selisihPlus += selisihBaru;
+      if (selisihBaru < 0) selisihMinus += selisihBaru;
+    });
+
     if (totalEl) {
-      totalEl.innerHTML = `${totalSelisih.toLocaleString("id-ID")} <span>KARTON</span>`;
+      totalEl.innerHTML = `${formatAngkaId(totalSelisih)} <span>KARTON</span>`;
     }
 
     if (catatanEl) {
@@ -1619,39 +1461,1250 @@ renderSelisih();
       } else if (itemBelumDiinput === 0) {
         belumEl.textContent = "Sudah diinput semua";
       } else {
-        belumEl.textContent = `${itemBelumDiinput.toLocaleString("id-ID")} item belum diinput`;
+        belumEl.textContent = `${formatAngkaId(itemBelumDiinput)} item belum diinput`;
       }
     }
 
-    if (mTotalEl) {
-      mTotalEl.textContent = totalItem.toLocaleString("id-ID");
-    }
-    if (mPlusEl) {
-      mPlusEl.textContent = selisihPlus > 0 ? `+${selisihPlus.toLocaleString("id-ID")}` : "0";
-    }
-    if (mMinusEl) {
-      mMinusEl.textContent = selisihMinus < 0 ? selisihMinus.toLocaleString("id-ID") : "0";
-    }
+    if (mTotalEl) mTotalEl.textContent = formatAngkaId(totalItem);
+    if (mPlusEl) mPlusEl.textContent = selisihPlus > 0 ? `+${formatAngkaId(selisihPlus)}` : "0";
+    if (mMinusEl) mMinusEl.textContent = selisihMinus < 0 ? formatAngkaId(selisihMinus) : "0";
   };
 
   document.addEventListener("DOMContentLoaded", () => {
-    const btnHapusStok = document.querySelector('button[onclick="hapusMasterStokOfflineWH3()"]');
-    if (btnHapusStok) {
-      btnHapusStok.addEventListener("click", () => {
-        setTimeout(() => {
-          if (typeof window.sinkronkanWalletBodySplitWH3 === "function") {
-            window.sinkronkanWalletBodySplitWH3();
-          }
-        }, 150);
-      });
-    }
+    window.sinkronkanWalletBodySplitWH3();
+  });
+
+  window.addEventListener("stok_wh3:masterStokDownloaded", () => {
+    window.sinkronkanWalletBodySplitWH3();
+  });
+
+  window.addEventListener("stok_wh3:masterStokCleared", () => {
+    window.sinkronkanWalletBodySplitWH3();
+  });
+
+  window.addEventListener("stok_wh3:hasilCekUploadedToMaster", () => {
+    window.sinkronkanWalletBodySplitWH3();
   });
 
   window.addEventListener("storage", (e) => {
     if (e.key === KEY_MASTER_META || e.key === KEY_HASIL_CEK) {
-      if (typeof window.sinkronkanWalletBodySplitWH3 === "function") {
-        window.sinkronkanWalletBodySplitWH3();
+      window.sinkronkanWalletBodySplitWH3();
+    }
+  });
+})();
+
+// ============================================================================
+// MODUL 3C: RIWAYAT TERAKHIR INPUT + MODAL EDIT & HAPUS
+// ============================================================================
+
+(function () {
+  const KEY_RIWAYAT_SESI = "stok_wh3_riwayat_input_sesi";
+  const KEY_HASIL_CEK    = "stok_wh3_hasil_cek_fisik";
+  const ID_MODAL_RIWAYAT = "wh3-modal-edit-riwayat";
+
+  let riwayatInput = [];
+  let indeksAktifModal = -1;
+
+  function getar(jenis) {
+    if (typeof window.getarGlobal === "function") {
+      window.getarGlobal(jenis);
+    }
+  }
+
+  function tampilToast(pesan, jenisGetar = "tap") {
+    getar(jenisGetar);
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = pesan;
+    el.classList.add("show");
+    clearTimeout(tampilToast._t);
+    tampilToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+  }
+
+  function parseAngkaRiwayat(val) {
+    if (val === undefined || val === null || val === "" || val === "-") return null;
+    if (typeof val === "number") return Number.isFinite(val) ? val : null;
+    const cleaned = String(val).trim().replace(/\s+/g, "");
+    if (!cleaned || cleaned === "-") return null;
+    const normalized = /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)
+      ? cleaned.replace(/\./g, "").replace(",", ".")
+      : cleaned.replace(",", ".");
+    const num = Number(normalized);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function formatAngkaId(num) {
+    const n = Number(num);
+    if (!Number.isFinite(n)) return "0";
+    return Math.round(n).toLocaleString("id-ID");
+  }
+
+  function normalisasiEntryRiwayat(item) {
+    if (!item || typeof item !== "object") return null;
+    const kode = String(item.kode || item.KODE || item.kode_barang || "").trim().toUpperCase();
+    if (!kode) return null;
+
+    const qty = parseAngkaRiwayat(item.qty ?? item.qty_fisik ?? item.qtyFisik) ?? 0;
+    const rak = String(item.rak || item.RAK || "-").trim().toUpperCase() || "-";
+    const tipeRaw = String(item.tipe || item.mode || item.tipe_input || "BECERAN").trim().toUpperCase();
+    const tipe = tipeRaw === "UTUHAN" ? "UTUHAN" : "BECERAN";
+    const jam = String(item.jam || item.waktu || "").trim() || "-";
+
+    return { kode, qty, rak, tipe, jam };
+  }
+
+  function muatRiwayatDariStorage() {
+    try {
+      const raw = localStorage.getItem(KEY_RIWAYAT_SESI);
+      if (!raw) {
+        riwayatInput = [];
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      riwayatInput = Array.isArray(parsed)
+        ? parsed.map(normalisasiEntryRiwayat).filter(Boolean)
+        : [];
+    } catch (_) {
+      riwayatInput = [];
+    }
+  }
+
+  function sinkronkanHasilCekDariRiwayat() {
+    try {
+      const rekapMap = new Map();
+      riwayatInput.forEach((entry) => {
+        if (!entry) return;
+        const kode = String(entry.kode || "").trim().toUpperCase();
+        if (!kode) return;
+
+        const qtyAman = parseAngkaRiwayat(entry.qty) ?? 0;
+        const prev = rekapMap.get(kode) || {
+          kode,
+          qty_fisik: 0,
+          delta: 0,
+          rak: "-",
+          tipe: entry.tipe || "BECERAN",
+          jam: entry.jam || "",
+          sudahInput: true,
+          uploaded: false
+        };
+
+        prev.qty_fisik += qtyAman;
+        prev.delta += qtyAman;
+        prev.rak = String(entry.rak || "-").trim().toUpperCase() || "-";
+        prev.tipe = entry.tipe || prev.tipe;
+        prev.jam = entry.jam || prev.jam;
+        prev.sudahInput = true;
+        prev.uploaded = false;
+        rekapMap.set(kode, prev);
+      });
+
+      localStorage.setItem(KEY_HASIL_CEK, JSON.stringify(Array.from(rekapMap.values())));
+    } catch (err) {
+      console.warn("Gagal menyinkronkan hasil cek fisik dari riwayat:", err);
+    }
+  }
+
+  async function simpanDanSinkronkanRiwayat() {
+    try {
+      localStorage.setItem(KEY_RIWAYAT_SESI, JSON.stringify(riwayatInput));
+      sinkronkanHasilCekDariRiwayat();
+    } catch (err) {
+      console.warn("Gagal menyimpan riwayat input:", err);
+    }
+
+    window.renderRiwayatInputWH3();
+    if (typeof window.sinkronkanWalletBodySplitWH3 === "function") {
+      await window.sinkronkanWalletBodySplitWH3();
+    }
+    window.dispatchEvent(new CustomEvent("stok_wh3:riwayatUpdated", {
+      detail: { riwayat: riwayatInput }
+    }));
+  }
+
+  function fokusKeRiwayatTerbaru() {
+    const container = document.getElementById("history-list");
+    if (!container) return;
+
+    const scrollKeBawah = () => {
+      container.scrollTop = container.scrollHeight;
+    };
+
+    scrollKeBawah();
+    requestAnimationFrame(() => {
+      scrollKeBawah();
+      setTimeout(scrollKeBawah, 50);
+    });
+  }
+
+  function pastikanModalEditRiwayat() {
+    let modal = document.getElementById(ID_MODAL_RIWAYAT);
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = ID_MODAL_RIWAYAT;
+    modal.style.cssText = [
+      "display:none",
+      "position:fixed",
+      "inset:0",
+      "z-index:9999",
+      "background:rgba(15,23,42,0.55)",
+      "backdrop-filter:blur(3px)",
+      "align-items:center",
+      "justify-content:center",
+      "padding:16px"
+    ].join(";");
+
+    modal.innerHTML = `
+      <div style="width:100%;max-width:400px;background:#ffffff;border-radius:16px;box-shadow:0 20px 45px rgba(15,23,42,0.28);overflow:hidden;font-family:inherit;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #e2e8f0;">
+          <div style="font-size:13px;font-weight:800;color:#0f172a;letter-spacing:0.02em;text-transform:uppercase;">
+            ✏️ EDIT / HAPUS RIWAYAT INPUT
+          </div>
+          <button type="button" onclick="tutupModalEditRiwayatWH3()" aria-label="Tutup" style="width:28px;height:28px;border-radius:8px;border:none;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;cursor:pointer;line-height:1;">
+            ×
+          </button>
+        </div>
+
+        <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <label for="wh3-edit-rw-kode" style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:4px;">
+              KODE BARANG
+            </label>
+            <input type="text" id="wh3-edit-rw-kode" oninput="this.value=this.value.toUpperCase()" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;font-weight:700;color:#0f172a;text-transform:uppercase;" />
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+              <label for="wh3-edit-rw-qty" style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:4px;">
+                QTY INPUT
+              </label>
+              <input type="number" id="wh3-edit-rw-qty" min="0" step="any" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;font-weight:700;color:#0f172a;" />
+            </div>
+
+            <div>
+              <label for="wh3-edit-rw-tipe" style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:4px;">
+                TIPE INPUT
+              </label>
+              <select id="wh3-edit-rw-tipe" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;font-weight:700;color:#0f172a;background:#ffffff;">
+                <option value="BECERAN">BECERAN</option>
+                <option value="UTUHAN">UTUHAN</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="wh3-edit-rw-rak" style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:4px;">
+              LOKASI / RAK
+            </label>
+            <input type="text" id="wh3-edit-rw-rak" oninput="this.value=this.value.toUpperCase()" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;font-weight:700;color:#0f172a;text-transform:uppercase;" />
+          </div>
+
+          <div id="wh3-edit-rw-meta" style="font-size:11px;color:#64748b;"></div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;">
+          <button type="button" onclick="hapusItemRiwayatWH3()" style="padding:8px 12px;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-size:12px;font-weight:700;cursor:pointer;">
+            Hapus
+          </button>
+
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" onclick="tutupModalEditRiwayatWH3()" style="padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-size:12px;font-weight:700;cursor:pointer;">
+              Batal
+            </button>
+            <button type="button" onclick="simpanEditRiwayatWH3()" style="padding:8px 14px;border-radius:8px;border:none;background:#ea580c;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">
+              Simpan
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) {
+        window.tutupModalEditRiwayatWH3();
+      }
+    });
+
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  window.tutupModalEditRiwayatWH3 = function () {
+    indeksAktifModal = -1;
+    const modal = document.getElementById(ID_MODAL_RIWAYAT);
+    if (modal) modal.style.display = "none";
+  };
+
+  window.bukaModalEditRiwayatWH3 = function (index) {
+    const idx = Number(index);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= riwayatInput.length) return;
+
+    const item = riwayatInput[idx];
+    indeksAktifModal = idx;
+
+    const modal = pastikanModalEditRiwayat();
+    modal.style.display = "flex";
+    getar("tap");
+
+    const elKode = document.getElementById("wh3-edit-rw-kode");
+    const elQty = document.getElementById("wh3-edit-rw-qty");
+    const elTipe = document.getElementById("wh3-edit-rw-tipe");
+    const elRak = document.getElementById("wh3-edit-rw-rak");
+    const elMeta = document.getElementById("wh3-edit-rw-meta");
+
+    if (elKode) elKode.value = item.kode || "";
+    if (elQty) elQty.value = item.qty ?? 0;
+    if (elTipe) elTipe.value = item.tipe === "UTUHAN" ? "UTUHAN" : "BECERAN";
+    if (elRak) elRak.value = item.rak || "-";
+    if (elMeta) elMeta.textContent = `Baris #${idx + 1} • Waktu input: ${item.jam || "-"}`;
+  };
+
+  window.simpanEditRiwayatWH3 = async function () {
+    if (indeksAktifModal < 0 || indeksAktifModal >= riwayatInput.length) return;
+
+    const kodeBaru = String(document.getElementById("wh3-edit-rw-kode")?.value || "").trim().toUpperCase();
+    const qtyBaru = parseAngkaRiwayat(document.getElementById("wh3-edit-rw-qty")?.value);
+    const tipeBaru = String(document.getElementById("wh3-edit-rw-tipe")?.value || "BECERAN").trim().toUpperCase();
+    const rakBaru = String(document.getElementById("wh3-edit-rw-rak")?.value || "-").trim().toUpperCase() || "-";
+
+    if (!kodeBaru) {
+      tampilToast("Kode barang tidak boleh kosong.", "peringatan");
+      return;
+    }
+    if (qtyBaru === null || qtyBaru <= 0) {
+      tampilToast("Qty harus lebih dari 0.", "peringatan");
+      return;
+    }
+
+    const lama = riwayatInput[indeksAktifModal];
+    riwayatInput[indeksAktifModal] = {
+      ...lama,
+      kode: kodeBaru,
+      qty: qtyBaru,
+      tipe: tipeBaru === "UTUHAN" ? "UTUHAN" : "BECERAN",
+      rak: rakBaru
+    };
+
+    window.tutupModalEditRiwayatWH3();
+    await simpanDanSinkronkanRiwayat();
+    tampilToast(`Riwayat #${indeksAktifModal + 1} (${kodeBaru}) diperbarui`, "sukses");
+  };
+
+  window.hapusItemRiwayatWH3 = async function () {
+    if (indeksAktifModal < 0 || indeksAktifModal >= riwayatInput.length) return;
+
+    const terhapus = riwayatInput[indeksAktifModal];
+    riwayatInput.splice(indeksAktifModal, 1);
+
+    window.tutupModalEditRiwayatWH3();
+    await simpanDanSinkronkanRiwayat();
+    tampilToast(`Riwayat ${terhapus?.kode || ""} dihapus`, "peringatan");
+  };
+
+  window.renderRiwayatInputWH3 = function () {
+    const container = document.getElementById("history-list");
+    const counter = document.getElementById("history-count");
+    if (!container) return;
+
+    const total = riwayatInput.length;
+    if (counter) {
+      counter.textContent = total <= 3 ? `${total} / 3` : `${total} Riwayat`;
+    }
+
+    if (!total) {
+      container.innerHTML = `
+        <div class="history-meta" style="text-align:center;padding:8px 0;">
+          Belum ada riwayat input terbaru pada sesi ini.
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = riwayatInput
+      .map((item, index) => {
+        const isNewest = index === total - 1;
+        return `
+          <div class="history-entry ${isNewest ? "is-newest" : ""}" onclick="bukaModalEditRiwayatWH3(${index})" style="cursor:pointer;" title="Klik untuk edit atau hapus">
+            <div class="history-main">
+              <div class="history-title">${index + 1}. ${item.kode} • Qty ${formatAngkaId(item.qty)} (${item.tipe})</div>
+              <div class="history-meta">Lokasi: ${item.rak}</div>
+            </div>
+            <div class="history-time">${item.jam}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    fokusKeRiwayatTerbaru();
+  };
+
+  window.getRiwayatInputWH3 = function () {
+    return riwayatInput;
+  };
+
+  window.sinkronkanRiwayatInputWH3 = function () {
+    muatRiwayatDariStorage();
+    sinkronkanHasilCekDariRiwayat();
+    window.renderRiwayatInputWH3();
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    window.sinkronkanRiwayatInputWH3();
+  });
+
+  window.addEventListener("stok_wh3:riwayatUpdated", () => {
+    muatRiwayatDariStorage();
+    window.renderRiwayatInputWH3();
+  });
+
+  window.addEventListener("stok_wh3:masterStokCleared", () => {
+    riwayatInput = [];
+    localStorage.removeItem(KEY_RIWAYAT_SESI);
+    localStorage.removeItem(KEY_HASIL_CEK);
+    window.renderRiwayatInputWH3();
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === KEY_RIWAYAT_SESI) {
+      window.sinkronkanRiwayatInputWH3();
+    }
+  });
+})();
+
+// ============================================================================
+// MODUL 3D: PENCARIAN SARAN KODE & LABEL INFO STOK / INPUT / SELISIH
+// ============================================================================
+
+(function () {
+  const KEY_MASTER_META  = "stok_wh3_master_meta";
+  const KEY_RIWAYAT_SESI = "stok_wh3_riwayat_input_sesi";
+  const IDB_NAME         = "stok_wh3_offline_db";
+  const IDB_STORE        = "master_stok";
+
+  const PRIORITAS_PREFIX_KODE = ["MRR", "CRR", "MOR", "MJR", "PDR", "MTHR", "THR", "MTGR"];
+
+  let rowsMaster = [];
+  let idbPromise = null;
+
+  function bukaIDB() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) {
+        reject(new Error("IndexedDB tidak tersedia"));
+        return;
+      }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => {
+        idbPromise = null;
+        reject(req.error);
+      };
+    });
+    return idbPromise;
+  }
+
+  async function idbGet(key) {
+    try {
+      const db = await bukaIDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, "readonly");
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result ?? null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function toList(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === "object") {
+      return Object.entries(raw).map(([k, v]) => {
+        if (v && typeof v === "object") return { _key: k, ...v };
+        return { _key: k, kode: k, bosnet: v };
+      });
+    }
+    return [];
+  }
+
+  function parseAngka(val) {
+    if (val === undefined || val === null || val === "" || val === "-") return null;
+    if (typeof val === "number") return Number.isFinite(val) ? val : null;
+    const cleaned = String(val).trim().replace(/\s+/g, "");
+    if (!cleaned || cleaned === "-") return null;
+    const normalized = /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)
+      ? cleaned.replace(/\./g, "").replace(",", ".")
+      : cleaned.replace(",", ".");
+    const num = Number(normalized);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function formatAngkaId(num) {
+    const n = Number(num);
+    if (!Number.isFinite(n)) return "0";
+    return Math.round(n).toLocaleString("id-ID");
+  }
+
+  function normalisasiRowsPencarian(rawStok) {
+    if (!rawStok) return [];
+    return toList(rawStok)
+      .map((item) => {
+        if (!item || typeof item !== "object") return null;
+        const kode = String(
+          item.kode || item.KODE || item.kode_barang || item.kodeBarang || item.sku || item._key || ""
+        )
+          .trim()
+          .toUpperCase();
+        if (!kode) return null;
+
+        const nama = String(
+          item.nama || item.namaBarang || item.nama_barang || item.uraian || item.deskripsi || ""
+        ).trim();
+        const bosnet = item.bosnet ?? item.BOSNET ?? item.stok ?? item.STOK ?? item.qty_sistem ?? item.qty ?? "-";
+
+        const sudahDiinputMaster =
+          item.diinput === true ||
+          item.sudahInput === true ||
+          String(item.status || "").trim().toUpperCase() === "SUDAH INPUT";
+
+        const beceran = parseAngka(item.beceran ?? item.BECERAN) ?? 0;
+        const utuhan = parseAngka(item.utuhan ?? item.UTUHAN) ?? 0;
+        const blok = parseAngka(item.blok ?? item.BLOK) ?? 0;
+        const totalField = parseAngka(item.total ?? item.TOTAL ?? item.qty_fisik ?? item.qtyFisik);
+
+        let inputAwal = 0;
+        if (totalField !== null && totalField > 0) {
+          inputAwal = totalField;
+        } else if (beceran + utuhan > 0) {
+          inputAwal = beceran + utuhan;
+        } else if (blok > 0) {
+          inputAwal = blok;
+        } else if (sudahDiinputMaster && totalField !== null) {
+          inputAwal = totalField;
+        }
+
+        const punyaDataInputAwal = sudahDiinputMaster || inputAwal > 0;
+
+        return { kode, nama, bosnet, inputAwal, punyaDataInputAwal };
+      })
+      .filter(Boolean);
+  }
+
+  async function muatRowsPencarianWH3() {
+    let meta = null;
+    try {
+      meta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
+    } catch (_) {
+      meta = null;
+    }
+
+    if (!meta || !meta.tanggal) {
+      rowsMaster = [];
+      return;
+    }
+
+    if (typeof window.getMasterStokWH3Offline === "function") {
+      const hasil = await window.getMasterStokWH3Offline();
+      rowsMaster = hasil?.stok ? normalisasiRowsPencarian(hasil.stok) : [];
+    } else {
+      const stokRaw = await idbGet("stok_harian");
+      rowsMaster = stokRaw ? normalisasiRowsPencarian(stokRaw) : [];
+    }
+  }
+
+  function ambilTotalInputRiwayatKode(kodeTarget) {
+    const k = String(kodeTarget || "").trim().toUpperCase();
+    if (!k) return 0;
+
+    const daftarRiwayat = typeof window.getRiwayatInputWH3 === "function"
+      ? window.getRiwayatInputWH3()
+      : (() => {
+          try {
+            const raw = JSON.parse(localStorage.getItem(KEY_RIWAYAT_SESI) || "[]");
+            return Array.isArray(raw) ? raw : [];
+          } catch (_) {
+            return [];
+          }
+        })();
+
+    return daftarRiwayat.reduce((acc, item) => {
+      if (!item) return acc;
+      const kodeItem = String(item.kode || item.KODE || "").trim().toUpperCase();
+      if (kodeItem !== k) return acc;
+      const qty = parseAngka(item.qty ?? item.qty_fisik ?? item.qtyFisik) ?? 0;
+      return acc + qty;
+    }, 0);
+  }
+
+  function perbaruiLabelInfoKodeWH3(ketemu) {
+    const infoEl = document.getElementById("label-info-kode-terpilih");
+    if (!infoEl) return;
+
+    if (!ketemu) {
+      infoEl.innerHTML = "";
+      return;
+    }
+
+    const stokAwal = parseAngka(ketemu.bosnet);
+    const stokAngka = stokAwal ?? 0;
+    const stokLabel = stokAwal !== null ? formatAngkaId(stokAwal) : String(ketemu.bosnet ?? "-");
+
+    const inputSesi = ambilTotalInputRiwayatKode(ketemu.kode);
+    const inputMaster = ketemu.punyaDataInputAwal ? (parseAngka(ketemu.inputAwal) ?? 0) : 0;
+    const totalInput = inputMaster + inputSesi;
+    const selisih = totalInput - stokAngka;
+
+    const inputLabel = formatAngkaId(totalInput);
+    const selisihLabel = `${selisih > 0 ? "+" : ""}${formatAngkaId(selisih)}`;
+
+    let warnaSelisih = "#ea580c";
+    if (selisih < 0) warnaSelisih = "#dc2626";
+    else if (selisih > 0) warnaSelisih = "#16a34a";
+
+    infoEl.innerHTML = `Stok: ${stokLabel} | Input: ${inputLabel} <span style="color:${warnaSelisih};font-weight:700;">(${selisihLabel})</span>`;
+  }
+
+  function cocokkanKode(kodeItem, namaItem, query) {
+    if (!query) return false;
+    const k = String(kodeItem || "").toUpperCase();
+    const n = String(namaItem || "").toUpperCase();
+
+    if (k.includes(query) || n.includes(query)) return true;
+
+    const tokens = query.split(/\s+/).filter(Boolean);
+    if (tokens.length > 1 && tokens.every((t) => k.includes(t) || n.includes(t))) {
+      return true;
+    }
+
+    let idx = 0;
+    for (let i = 0; i < k.length && idx < query.length; i++) {
+      if (k[i] === query[idx]) idx++;
+    }
+    return idx === query.length;
+  }
+
+  function bobotPrioritas(kodeItem, query) {
+    const k = String(kodeItem || "").toUpperCase();
+    const q = String(query || "").toUpperCase();
+
+    let kelompok = 1;
+    let urutanPrefix = PRIORITAS_PREFIX_KODE.length;
+
+    for (let i = 0; i < PRIORITAS_PREFIX_KODE.length; i++) {
+      const pfx = PRIORITAS_PREFIX_KODE[i];
+      if (k.startsWith(pfx)) {
+        kelompok = (pfx === "MRR" || pfx === "CRR") ? 0 : 1;
+        urutanPrefix = i;
+        break;
       }
     }
+
+    const skorCocok = k.startsWith(q) ? 0 : (k.includes(q) ? 1 : 2);
+    return { kelompok, urutanPrefix, skorCocok, kode: k };
+  }
+
+  window.onKodeInput = function (val, dariPilihan = false) {
+    const kode = String(val || "").toUpperCase();
+    const inputEl = document.getElementById("f-kode");
+    if (inputEl) inputEl.value = kode;
+
+    const saranEl = document.getElementById("hp-saran-container");
+    const ketemu = rowsMaster.find((r) => String(r.kode || "").toUpperCase() === kode);
+    perbaruiLabelInfoKodeWH3(ketemu);
+
+    if (!saranEl) return;
+
+    if (dariPilihan || !kode) {
+      saranEl.style.display = "none";
+      saranEl.innerHTML = "";
+      return;
+    }
+
+    const cocok = rowsMaster
+      .filter((r) => cocokkanKode(r.kode, r.nama, kode))
+      .sort((a, b) => {
+        const pa = bobotPrioritas(a.kode, kode);
+        const pb = bobotPrioritas(b.kode, kode);
+        if (pa.kelompok !== pb.kelompok) return pa.kelompok - pb.kelompok;
+        if (pa.skorCocok !== pb.skorCocok) return pa.skorCocok - pb.skorCocok;
+        if (pa.urutanPrefix !== pb.urutanPrefix) return pa.urutanPrefix - pb.urutanPrefix;
+        return pa.kode.localeCompare(pb.kode);
+      })
+      .slice(0, 15);
+
+    if (!cocok.length) {
+      saranEl.style.display = "none";
+      saranEl.innerHTML = "";
+      return;
+    }
+
+    saranEl.innerHTML = cocok
+      .map((r) => {
+        const kodeAman = String(r.kode).replace(/'/g, "\\'");
+        const labelNama = r.nama ? `<span class="saran-nama"> - ${r.nama}</span>` : "";
+        return `
+          <div class="saran-item" onclick="pilihSaranKode('${kodeAman}')">
+            <strong class="saran-kode">${r.kode}</strong>${labelNama}
+          </div>
+        `;
+      })
+      .join("");
+    saranEl.style.display = "block";
+  };
+
+  window.pilihSaranKode = function (kode) {
+    const inputEl = document.getElementById("f-kode");
+    if (inputEl) inputEl.value = kode;
+
+    const saranEl = document.getElementById("hp-saran-container");
+    if (saranEl) {
+      saranEl.style.display = "none";
+      saranEl.innerHTML = "";
+    }
+
+    window.onKodeInput(kode, true);
+  };
+
+  window.refreshInfoKodeWH3 = function () {
+    const kode = String(document.getElementById("f-kode")?.value || "").trim().toUpperCase();
+    if (!kode) {
+      perbaruiLabelInfoKodeWH3(null);
+      return;
+    }
+    const ketemu = rowsMaster.find((r) => String(r.kode || "").toUpperCase() === kode);
+    perbaruiLabelInfoKodeWH3(ketemu);
+  };
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    await muatRowsPencarianWH3();
+
+    const inputKodeEl = document.getElementById("f-kode");
+    if (inputKodeEl) {
+      inputKodeEl.addEventListener("input", (e) => window.onKodeInput(e.target.value, false));
+    }
+
+    document.addEventListener("click", (e) => {
+      const saranEl = document.getElementById("hp-saran-container");
+      if (!saranEl || saranEl.style.display === "none") return;
+      const klikDiDalam =
+        (inputKodeEl && inputKodeEl.contains(e.target)) ||
+        saranEl.contains(e.target);
+      if (!klikDiDalam) {
+        saranEl.style.display = "none";
+        saranEl.innerHTML = "";
+      }
+    });
+  });
+
+  window.addEventListener("stok_wh3:masterStokDownloaded", async () => {
+    await muatRowsPencarianWH3();
+    window.refreshInfoKodeWH3();
+  });
+
+  window.addEventListener("stok_wh3:masterStokCleared", () => {
+    rowsMaster = [];
+    perbaruiLabelInfoKodeWH3(null);
+  });
+
+  window.addEventListener("stok_wh3:riwayatUpdated", () => {
+    window.refreshInfoKodeWH3();
+  });
+
+  window.addEventListener("storage", async (e) => {
+    if (e.key === KEY_MASTER_META) {
+      await muatRowsPencarianWH3();
+      window.refreshInfoKodeWH3();
+    } else if (e.key === KEY_RIWAYAT_SESI) {
+      window.refreshInfoKodeWH3();
+    }
+  });
+})();
+
+
+// ============================================================================
+// MODUL 3E: MODE BECERAN / UTUHAN, KALKULATOR, SCANNER QR & SUBMIT LAPANGAN
+// ============================================================================
+
+(function () {
+  const KEY_RIWAYAT_SESI = "stok_wh3_riwayat_input_sesi";
+  const KEY_HASIL_CEK    = "stok_wh3_hasil_cek_fisik";
+  const ID_MODAL_KALK    = "wh3-modal-kalkulator-qty";
+  const ID_MODAL_SCAN    = "wh3-modal-scanner-rak";
+
+  let modeAktif = "BECERAN";
+  let ekspresiKalk = "";
+  let scanStream = null;
+  let scanRafId = null;
+
+  function getar(jenis) {
+    if (typeof window.getarGlobal === "function") {
+      window.getarGlobal(jenis);
+    }
+  }
+
+  function tampilToast(pesan, jenisGetar = "tap") {
+    getar(jenisGetar);
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = pesan;
+    el.classList.add("show");
+    clearTimeout(tampilToast._t);
+    tampilToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+  }
+
+  function parseAngka(val) {
+    if (val === undefined || val === null || val === "" || val === "-") return null;
+    if (typeof val === "number") return Number.isFinite(val) ? val : null;
+    const cleaned = String(val).trim().replace(/\s+/g, "");
+    if (!cleaned || cleaned === "-") return null;
+    const normalized = /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)
+      ? cleaned.replace(/\./g, "").replace(",", ".")
+      : cleaned.replace(",", ".");
+    const num = Number(normalized);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function formatJamSekarang() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  }
+
+  // --- 1. MODE BECERAN / UTUHAN ---
+  window.setMode = function (mode) {
+    const m = String(mode || "BECERAN").trim().toUpperCase() === "UTUHAN" ? "UTUHAN" : "BECERAN";
+    modeAktif = m;
+    getar("tap");
+
+    const btnBeceran = document.getElementById("btn-mode-beceran") || document.querySelector('[onclick*="setMode(\'BECERAN\')"]');
+    const btnUtuhan  = document.getElementById("btn-mode-utuhan")  || document.querySelector('[onclick*="setMode(\'UTUHAN\')"]');
+
+    if (btnBeceran) btnBeceran.classList.toggle("active", m === "BECERAN");
+    if (btnUtuhan)  btnUtuhan.classList.toggle("active", m === "UTUHAN");
+
+    const lblQty = document.getElementById("lbl-qty");
+    const inpQty = document.getElementById("f-qty");
+    const lblRak = document.getElementById("lbl-rak");
+    const inpRak = document.getElementById("f-rak");
+
+    if (m === "UTUHAN") {
+      if (lblQty) lblQty.textContent = "QTY UTUHAN";
+      if (inpQty) inpQty.placeholder = "QTY UTUHAN...";
+      if (lblRak) lblRak.textContent = "RAK UTUHAN";
+      if (inpRak) inpRak.placeholder = "RAK UTUHAN (MISAL: 3B01...)";
+    } else {
+      if (lblQty) lblQty.textContent = "QTY BECERAN";
+      if (inpQty) inpQty.placeholder = "QTY BECERAN...";
+      if (lblRak) lblRak.textContent = "RAK BECERAN";
+      if (inpRak) inpRak.placeholder = "RAK BECERAN (MISAL: 2A03...)";
+    }
+  };
+
+  window.getModeInputWH3 = function () {
+    return modeAktif;
+  };
+
+  // --- 2. KALKULATOR QTY ---
+  function evaluasiEkspresiAman(expr) {
+    const bersih = String(expr || "").replace(/×/g, "*").replace(/÷/g, "/").replace(/,/g, ".").trim();
+    if (!bersih) return 0;
+    if (!/^[0-9+\-*/().\s]+$/.test(bersih)) return null;
+    try {
+      const hasil = Function(`"use strict"; return (${bersih});`)();
+      return typeof hasil === "number" && Number.isFinite(hasil) ? hasil : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function perbaruiLayarKalk() {
+    const layar = document.getElementById("wh3-kalk-layar");
+    if (!layar) return;
+    layar.textContent = ekspresiKalk || "0";
+  }
+
+  function pastikanModalKalkulator() {
+    let modal = document.getElementById(ID_MODAL_KALK);
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = ID_MODAL_KALK;
+    modal.style.cssText = [
+      "display:none",
+      "position:fixed",
+      "inset:0",
+      "z-index:9999",
+      "background:rgba(15,23,42,0.55)",
+      "backdrop-filter:blur(3px)",
+      "align-items:center",
+      "justify-content:center",
+      "padding:16px"
+    ].join(";");
+
+    const tombol = [
+      "C", "⌫", "/", "*",
+      "7", "8", "9", "-",
+      "4", "5", "6", "+",
+      "1", "2", "3", "=",
+      "0", "."
+    ];
+
+    modal.innerHTML = `
+      <div style="width:100%;max-width:340px;background:#ffffff;border-radius:16px;box-shadow:0 20px 45px rgba(15,23,42,0.28);overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #e2e8f0;">
+          <div style="font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;">🧮 KALKULATOR QTY (${modeAktif})</div>
+          <button type="button" id="wh3-kalk-tutup" style="width:26px;height:26px;border-radius:8px;border:none;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;cursor:pointer;">×</button>
+        </div>
+        <div style="padding:12px 14px;">
+          <div id="wh3-kalk-layar" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;background:#0f172a;color:#ffffff;font-size:20px;font-weight:800;text-align:right;margin-bottom:10px;overflow-x:auto;">0</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;">
+            ${tombol.map((t) => {
+              const isEq = t === "=";
+              const styleBtn = isEq
+                ? "grid-column:span 2;padding:11px;border-radius:10px;border:none;background:#ea580c;color:#ffffff;font-size:15px;font-weight:800;cursor:pointer;"
+                : "padding:11px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;font-size:14px;font-weight:700;cursor:pointer;";
+              return `<button type="button" data-kalk-key="${t}" style="${styleBtn}">${t}</button>`;
+            }).join("")}
+          </div>
+          <button type="button" id="wh3-kalk-pakai" style="width:100%;padding:10px;border-radius:10px;border:none;background:#16a34a;color:#ffffff;font-size:13px;font-weight:800;cursor:pointer;">
+            GUNAKAN HASIL QTY
+          </button>
+        </div>
+      </div>
+    `;
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) tutupKalkulator();
+    });
+
+    modal.querySelector("#wh3-kalk-tutup").addEventListener("click", tutupKalkulator);
+
+    modal.querySelectorAll("[data-kalk-key]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-kalk-key");
+        getar("tap");
+        if (key === "C") {
+          ekspresiKalk = "";
+        } else if (key === "⌫") {
+          ekspresiKalk = ekspresiKalk.slice(0, -1);
+        } else if (key === "=") {
+          const res = evaluasiEkspresiAman(ekspresiKalk);
+          if (res !== null) ekspresiKalk = String(res);
+          else tampilToast("Ekspresi tidak valid", "peringatan");
+        } else {
+          ekspresiKalk += key;
+        }
+        perbaruiLayarKalk();
+      });
+    });
+
+    modal.querySelector("#wh3-kalk-pakai").addEventListener("click", () => {
+      let val = evaluasiEkspresiAman(ekspresiKalk);
+      if (val === null || !Number.isFinite(val)) {
+        tampilToast("Nilai qty tidak valid", "peringatan");
+        return;
+      }
+      const akhir = Math.max(0, Math.round(val * 1000) / 1000);
+      const inpQty = document.getElementById("f-qty");
+      if (inpQty) {
+        inpQty.value = String(akhir);
+        inpQty.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      tampilToast(`Qty diset ke ${akhir}`, "sukses");
+      tutupKalkulator();
+    });
+
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  function tutupKalkulator() {
+    const modal = document.getElementById(ID_MODAL_KALK);
+    if (modal) modal.style.display = "none";
+  }
+
+  window.bukaKalkulatorQty = function () {
+    const inpQty = document.getElementById("f-qty");
+    ekspresiKalk = inpQty && inpQty.value ? String(inpQty.value).trim() : "";
+    const modal = pastikanModalKalkulator();
+    modal.style.display = "flex";
+    getar("tap");
+    perbaruiLayarKalk();
+  };
+
+  // --- 3. SCANNER QR / BARCODE RAK ---
+  function hentikanKameraScan() {
+    if (scanRafId) {
+      cancelAnimationFrame(scanRafId);
+      scanRafId = null;
+    }
+    if (scanStream) {
+      scanStream.getTracks().forEach((tr) => tr.stop());
+      scanStream = null;
+    }
+  }
+
+  function tutupScannerRak() {
+    hentikanKameraScan();
+    const modal = document.getElementById(ID_MODAL_SCAN);
+    if (modal) modal.style.display = "none";
+  }
+
+  function terapkanHasilScanRak(teks) {
+    const bersih = String(teks || "").trim().toUpperCase();
+    if (!bersih) return;
+    const inpRak = document.getElementById("f-rak");
+    if (inpRak) {
+      inpRak.value = bersih;
+      inpRak.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    tampilToast(`Rak terdeteksi: ${bersih}`, "sukses");
+    tutupScannerRak();
+  }
+
+  function pastikanModalScanner() {
+    let modal = document.getElementById(ID_MODAL_SCAN);
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = ID_MODAL_SCAN;
+    modal.style.cssText = [
+      "display:none",
+      "position:fixed",
+      "inset:0",
+      "z-index:9999",
+      "background:rgba(15,23,42,0.65)",
+      "backdrop-filter:blur(3px)",
+      "align-items:center",
+      "justify-content:center",
+      "padding:16px"
+    ].join(";");
+
+    modal.innerHTML = `
+      <div style="width:100%;max-width:380px;background:#ffffff;border-radius:16px;box-shadow:0 20px 45px rgba(15,23,42,0.3);overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #e2e8f0;">
+          <div style="font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;">📷 SCAN QR / LOKASI RAK</div>
+          <button type="button" id="wh3-scan-tutup" style="width:26px;height:26px;border-radius:8px;border:none;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;cursor:pointer;">×</button>
+        </div>
+        <div style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+          <video id="wh3-scan-video" playsinline muted style="width:100%;max-height:220px;border-radius:10px;background:#0f172a;object-fit:cover;"></video>
+          <div id="wh3-scan-status" style="font-size:11px;color:#64748b;text-align:center;">Menyiapkan kamera...</div>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="wh3-scan-manual" placeholder="Ketik/paste kode rak (misal: 2A03)" oninput="this.value=this.value.toUpperCase()" style="flex:1;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;font-weight:700;text-transform:uppercase;" />
+            <button type="button" id="wh3-scan-pakai" style="padding:8px 12px;border-radius:8px;border:none;background:#ea580c;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">Pakai</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) tutupScannerRak();
+    });
+    modal.querySelector("#wh3-scan-tutup").addEventListener("click", tutupScannerRak);
+    modal.querySelector("#wh3-scan-pakai").addEventListener("click", () => {
+      terapkanHasilScanRak(modal.querySelector("#wh3-scan-manual")?.value);
+    });
+
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  window.bukaScannerRak = async function () {
+    const modal = pastikanModalScanner();
+    modal.style.display = "flex";
+    getar("tap");
+
+    const statusEl = document.getElementById("wh3-scan-status");
+    const videoEl  = document.getElementById("wh3-scan-video");
+    const manualEl = document.getElementById("wh3-scan-manual");
+    if (manualEl) {
+      manualEl.value = document.getElementById("f-rak")?.value || "";
+      manualEl.focus();
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (videoEl) videoEl.style.display = "none";
+      if (statusEl) statusEl.textContent = "Kamera tidak didukung di perangkat/browser ini. Masukkan kode rak secara manual.";
+      return;
+    }
+
+    try {
+      hentikanKameraScan();
+      scanStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+      });
+      if (videoEl) {
+        videoEl.style.display = "block";
+        videoEl.srcObject = scanStream;
+        await videoEl.play();
+      }
+
+      const hasBarcodeDetector = "BarcodeDetector" in window;
+      const detector = hasBarcodeDetector
+        ? new window.BarcodeDetector({ formats: ["qr_code", "code_128", "code_39", "ean_13"] })
+        : null;
+
+      if (statusEl) {
+        statusEl.textContent = detector
+          ? "Arahkan kamera ke QR / barcode rak..."
+          : "Kamera aktif. Ketik/tempel kode rak di kolom bawah jika belum terbaca otomatis.";
+      }
+
+      if (detector && videoEl) {
+        const loopScan = async () => {
+          if (!scanStream || videoEl.readyState < 2) {
+            scanRafId = requestAnimationFrame(loopScan);
+            return;
+          }
+          try {
+            const barcodes = await detector.detect(videoEl);
+            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+              terapkanHasilScanRak(barcodes[0].rawValue);
+              return;
+            }
+          } catch (_) {}
+          scanRafId = requestAnimationFrame(loopScan);
+        };
+        scanRafId = requestAnimationFrame(loopScan);
+      }
+    } catch (_) {
+      if (videoEl) videoEl.style.display = "none";
+      if (statusEl) statusEl.textContent = "Izin kamera ditolak/tidak tersedia. Silakan isi kode rak manual.";
+    }
+  };
+
+  // --- 4. RESET FORM & SUBMIT LAPANGAN ---
+  window.resetFormInput = function () {
+    getar("tap");
+    const elKode = document.getElementById("f-kode");
+    const elQty  = document.getElementById("f-qty");
+    const elRak  = document.getElementById("f-rak");
+    const saran  = document.getElementById("hp-saran-container");
+
+    if (elKode) elKode.value = "";
+    if (elQty)  elQty.value  = "";
+    if (elRak)  elRak.value  = "";
+    if (saran) {
+      saran.style.display = "none";
+      saran.innerHTML = "";
+    }
+    if (typeof window.refreshInfoKodeWH3 === "function") {
+      window.refreshInfoKodeWH3();
+    }
+  };
+
+  window.submitLapangan = async function () {
+    const elKode = document.getElementById("f-kode");
+    const elQty  = document.getElementById("f-qty");
+    const elRak  = document.getElementById("f-rak");
+
+    const kode = String(elKode?.value || "").trim().toUpperCase();
+    const qty  = parseAngka(elQty?.value);
+    const rak  = String(elRak?.value || "-").trim().toUpperCase() || "-";
+
+    if (!kode) {
+      tampilToast("Kode barang wajib diisi!", "peringatan");
+      if (elKode) elKode.focus();
+      return;
+    }
+
+    if (qty === null || qty <= 0) {
+      tampilToast("Qty input harus lebih dari 0!", "peringatan");
+      if (elQty) elQty.focus();
+      return;
+    }
+
+    const entryBaru = {
+      kode,
+      qty,
+      rak,
+      tipe: modeAktif,
+      jam: formatJamSekarang()
+    };
+
+    let daftarRiwayat = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY_RIWAYAT_SESI) || "[]");
+      if (Array.isArray(raw)) daftarRiwayat = raw;
+    } catch (_) {
+      daftarRiwayat = [];
+    }
+
+    daftarRiwayat.push(entryBaru);
+    localStorage.setItem(KEY_RIWAYAT_SESI, JSON.stringify(daftarRiwayat));
+
+    // Perbarui rekap hasil cek fisik per kode
+    let cekMap = new Map();
+    try {
+      const rawCek = JSON.parse(localStorage.getItem(KEY_HASIL_CEK) || "[]");
+      if (Array.isArray(rawCek)) {
+        rawCek.forEach((c) => {
+          if (c && c.kode) cekMap.set(String(c.kode).toUpperCase(), { ...c });
+        });
+      }
+    } catch (_) {
+      cekMap = new Map();
+    }
+
+    const prevCek = cekMap.get(kode) || {
+      kode,
+      qty_fisik: 0,
+      delta: 0,
+      rak: "-",
+      tipe: modeAktif,
+      jam: entryBaru.jam,
+      sudahInput: true,
+      uploaded: false
+    };
+
+    prevCek.qty_fisik = (parseAngka(prevCek.qty_fisik) ?? 0) + qty;
+    prevCek.delta     = (parseAngka(prevCek.delta) ?? 0) + qty;
+    prevCek.rak       = rak;
+    prevCek.tipe      = modeAktif;
+    prevCek.jam       = entryBaru.jam;
+    prevCek.sudahInput = true;
+    prevCek.uploaded   = false;
+    cekMap.set(kode, prevCek);
+
+    localStorage.setItem(KEY_HASIL_CEK, JSON.stringify(Array.from(cekMap.values())));
+
+    if (typeof window.sinkronkanRiwayatInputWH3 === "function") {
+      window.sinkronkanRiwayatInputWH3();
+    }
+    if (typeof window.sinkronkanWalletBodySplitWH3 === "function") {
+      await window.sinkronkanWalletBodySplitWH3();
+    }
+    if (typeof window.refreshInfoKodeWH3 === "function") {
+      window.refreshInfoKodeWH3();
+    }
+
+    window.dispatchEvent(new CustomEvent("stok_wh3:riwayatUpdated", {
+      detail: { riwayat: daftarRiwayat, entryBaru }
+    }));
+
+    tampilToast(`Tersimpan: ${kode} (${qty} ${modeAktif})`, "sukses");
+
+    if (elQty) elQty.value = "";
+    if (elKode) {
+      elKode.value = "";
+      elKode.focus();
+    }
+    if (typeof window.refreshInfoKodeWH3 === "function") {
+      window.refreshInfoKodeWH3();
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    window.setMode("BECERAN");
   });
 })();
