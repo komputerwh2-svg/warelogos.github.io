@@ -2482,12 +2482,56 @@ window.kembaliKeMenuUtama = function () {
     return window.bukaKalkulatorQty();
   };
 
-// --- 3. SCANNER QR / BARCODE RAK (GAYA APLIKASI LAMA) ---
+// --- 3. SCANNER QR / BARCODE RAK (AUTO MODAL + BARCODEDETECTOR + ZXING) ---
 (() => {
+  const MODAL_ID = "modalScannerQR";
   let videoStreamHP = null;
   let targetScanField = null;
   let scanIntervalHP = null;
   let isProcessingScan = false;
+  let zxingReader = null;
+
+  function pastikanModalScannerQR() {
+    let modal = document.getElementById(MODAL_ID);
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = MODAL_ID;
+    modal.style.cssText =
+      "display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:99999; flex-direction:column; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;";
+
+    modal.innerHTML = `
+      <div style="background:white; width:100%; max-width:360px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
+        <div style="padding:12px 16px; background:#3c3c3c; color:white; display:flex; justify-content:space-between; align-items:center;">
+          <h3 id="judulScannerQR" style="margin:0; font-size:14px; font-weight:bold;">SCAN QR KODE RAK</h3>
+          <button type="button" id="btnTutupScannerQR" style="background:none; border:none; color:#fb5c00; font-size:28px; font-weight:bold; cursor:pointer; line-height:1;">×</button>
+        </div>
+        <div style="position:relative; width:100%; height:260px; background:#000; display:flex; justify-content:center; align-items:center; overflow:hidden;">
+          <div id="reader-qr-hp" style="width:100%; height:100%; position:absolute; top:0; left:0;"></div>
+          <div style="position:relative; width:200px; height:200px; border:2px dashed rgba(255,255,255,0.7); border-radius:16px; display:flex; align-items:center; justify-content:center; pointer-events:none; box-shadow: 0 0 0 1000px rgba(0, 0, 0, 0.4);">
+            <div style="position:absolute; top:-2px; left:-2px; width:20px; height:20px; border-top:4px solid #fb5c00; border-left:4px solid #fb5c00; border-top-left-radius:12px;"></div>
+            <div style="position:absolute; top:-2px; right:-2px; width:20px; height:20px; border-top:4px solid #fb5c00; border-right:4px solid #fb5c00; border-top-right-radius:12px;"></div>
+            <div style="position:absolute; bottom:-2px; left:-2px; width:20px; height:20px; border-bottom:4px solid #fb5c00; border-left:4px solid #fb5c00; border-bottom-left-radius:12px;"></div>
+            <div style="position:absolute; bottom:-2px; right:-2px; width:20px; height:20px; border-bottom:4px solid #fb5c00; border-right:4px solid #fb5c00; border-bottom-right-radius:12px;"></div>
+            <span style="color:rgba(255,255,255,0.85); font-size:11px; font-weight:bold; background:rgba(0,0,0,0.65); padding:4px 8px; border-radius:4px;">Posisikan QR disini</span>
+          </div>
+        </div>
+        <div id="statusScannerQR" style="padding:12px; background:#f3f4f6; text-align:center; font-size:12px; color:#4b5563;">
+          Arahkan kamera ke dalam kotak bidikan QR Code Rak
+        </div>
+      </div>
+    `;
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) window.tutupScannerQRHP();
+    });
+    modal.querySelector("#btnTutupScannerQR").addEventListener("click", () => {
+      window.tutupScannerQRHP();
+    });
+
+    document.body.appendChild(modal);
+    return modal;
+  }
 
   function tampilkanPesanScanner(pesan) {
     if (typeof miuiAlert === "function") {
@@ -2500,7 +2544,8 @@ window.kembaliKeMenuUtama = function () {
   }
 
   function getTargetInputRak(jenis) {
-    if (jenis === "utuhan") {
+    const j = String(jenis || "").toLowerCase();
+    if (j === "utuhan") {
       return (
         document.getElementById("hp-rak-utuhan") ||
         document.getElementById("f-rak-utuhan")
@@ -2512,7 +2557,69 @@ window.kembaliKeMenuUtama = function () {
     );
   }
 
-  window.bukaScannerQRHP = async function (jenis) {
+  function buatDetectorGabungan() {
+    const hasNative = "BarcodeDetector" in window;
+    const nativeDetector = hasNative
+      ? new window.BarcodeDetector({ formats: ["qr_code", "code_128", "code_39", "ean_13"] })
+      : null;
+
+    const hasZxing =
+      typeof window.ZXing !== "undefined" &&
+      typeof window.ZXing.BrowserMultiFormatReader === "function";
+
+    if (!zxingReader && hasZxing) {
+      zxingReader = new window.ZXing.BrowserMultiFormatReader();
+    }
+
+    if (!nativeDetector && !zxingReader) {
+      return null;
+    }
+
+    return {
+      async decodeDariCanvas(canvas) {
+        if (nativeDetector) {
+          try {
+            const barcodes = await nativeDetector.detect(canvas);
+            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+              return String(barcodes[0].rawValue).trim().toUpperCase();
+            }
+          } catch (_) {}
+        }
+
+        if (zxingReader) {
+          try {
+            const dataUrl = canvas.toDataURL("image/png");
+            const result = await zxingReader.decodeFromImageUrl(dataUrl);
+            if (result && result.text) {
+              return String(result.text).trim().toUpperCase();
+            }
+          } catch (_) {}
+        }
+
+        return "";
+      }
+    };
+  }
+
+  function pesanErrorKamera(err) {
+    if (
+      !window.isSecureContext &&
+      location.hostname !== "localhost" &&
+      location.hostname !== "127.0.0.1"
+    ) {
+      return "Akses kamera di HP butuh HTTPS atau localhost. Buka lewat HTTPS atau port forwarding.";
+    }
+    const nama = err && err.name ? String(err.name) : "";
+    if (nama === "NotAllowedError" || nama === "PermissionDeniedError") {
+      return "Izin kamera ditolak. Aktifkan izin kamera browser di pengaturan HP.";
+    }
+    if (nama === "NotFoundError" || nama === "DevicesNotFoundError") {
+      return "Kamera tidak ditemukan pada perangkat ini.";
+    }
+    return "Gagal membuka kamera perangkat. Pastikan izin kamera diaktifkan.";
+  }
+
+  async function jalankanScanner(jenis) {
     if (scanIntervalHP) {
       clearInterval(scanIntervalHP);
       scanIntervalHP = null;
@@ -2522,13 +2629,29 @@ window.kembaliKeMenuUtama = function () {
       videoStreamHP = null;
     }
 
-    targetScanField = jenis;
+    targetScanField = jenis || "beceran";
     isProcessingScan = false;
 
-    const modalScanner = document.getElementById("modalScannerQR");
-    if (modalScanner) modalScanner.style.display = "flex";
+    const modalScanner = pastikanModalScannerQR();
+    modalScanner.style.display = "flex";
 
-    if (!("BarcodeDetector" in window)) {
+    const judulEl = document.getElementById("judulScannerQR");
+    const statusEl = document.getElementById("statusScannerQR");
+    if (judulEl) {
+      judulEl.textContent = `SCAN QR KODE RAK ${String(targetScanField).toUpperCase()}`;
+    }
+    if (statusEl) {
+      statusEl.textContent = "Menyiapkan kamera...";
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      tampilkanPesanScanner(pesanErrorKamera(new Error("getUserMedia unavailable")));
+      window.tutupScannerQRHP();
+      return;
+    }
+
+    const decoder = buatDetectorGabungan();
+    if (!decoder) {
       tampilkanPesanScanner("Maaf, pemindai tidak didukung di browser ini.");
       window.tutupScannerQRHP();
       return;
@@ -2538,42 +2661,39 @@ window.kembaliKeMenuUtama = function () {
     if (!container) return;
 
     container.innerHTML =
-      '<video id="live-scanner-video" autoplay playsinline style="width:100%; height:260px; object-fit:cover;"></video>';
+      '<video id="live-scanner-video" autoplay playsinline muted style="width:100%; height:260px; object-fit:cover;"></video>';
     const videoElement = document.getElementById("live-scanner-video");
 
     try {
       videoStreamHP = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" }
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
       });
       videoElement.srcObject = videoStreamHP;
 
-      // Tunggu video siap sampai memiliki dimensi asli
-      await new Promise((resolve) => {
+      await new Promise((resolve, reject) => {
         videoElement.onloadedmetadata = () => {
-          videoElement.play();
-          resolve();
+          videoElement.play().then(resolve).catch(reject);
         };
+        videoElement.onerror = reject;
       });
 
-      const barcodeDetector = new BarcodeDetector({
-        formats: ["qr_code", "code_128", "ean_13"]
-      });
+      if (statusEl) {
+        statusEl.textContent = "Arahkan kamera ke dalam kotak bidikan QR Code Rak";
+      }
 
-      // Buat canvas tersembunyi untuk cropping area bidikan
       const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
+      const context = canvas.getContext("2d", { willReadFrequently: true });
 
-      // Interval 900ms agar lebih stabil dan tenang saat digeser
       scanIntervalHP = setInterval(async () => {
         if (isProcessingScan) return;
 
-        if (videoElement.readyState === videoElement.HAVE_ENOUGH_DATA) {
+        if (videoElement.readyState >= videoElement.HAVE_CURRENT_DATA) {
           try {
             const videoWidth = videoElement.videoWidth;
             const videoHeight = videoElement.videoHeight;
             if (!videoWidth || !videoHeight) return;
 
-            // Fokus hanya ke bagian tengah kotak bidikan (55% sisi terkecil)
             const cropSize = Math.min(videoWidth, videoHeight) * 0.55;
             const startX = (videoWidth - cropSize) / 2;
             const startY = (videoHeight - cropSize) / 2;
@@ -2593,12 +2713,8 @@ window.kembaliKeMenuUtama = function () {
               cropSize
             );
 
-            const barcodes = await barcodeDetector.detect(canvas);
-
-            if (barcodes.length > 0) {
-              const hasilScan = (barcodes[0].rawValue || "").trim().toUpperCase();
-              if (!hasilScan) return;
-
+            const hasilScan = await decoder.decodeDariCanvas(canvas);
+            if (hasilScan) {
               isProcessingScan = true;
 
               const el = getTargetInputRak(targetScanField);
@@ -2611,17 +2727,19 @@ window.kembaliKeMenuUtama = function () {
                 window.tutupScannerQRHP();
               }, 600);
             }
-          } catch (err) {
-            // Abaikan error per frame
-          }
+          } catch (_) {}
         }
       }, 900);
     } catch (err) {
       console.error("Gagal membuka kamera:", err);
-      tampilkanPesanScanner("Gagal membuka kamera perangkat. Pastikan izin kamera diaktifkan.");
+      tampilkanPesanScanner(pesanErrorKamera(err));
       window.tutupScannerQRHP();
     }
-  };
+  }
+
+  window.bukaScannerQRHP = (jenis) => jalankanScanner(jenis);
+  window.bukaScannerRak = (jenis) => jalankanScanner(jenis);
+  window.bukaScannerHP = (jenis) => jalankanScanner(jenis);
 
   window.tutupScannerQRHP = function () {
     if (scanIntervalHP) {
@@ -2634,6 +2752,12 @@ window.kembaliKeMenuUtama = function () {
       videoStreamHP = null;
     }
 
+    if (zxingReader) {
+      try {
+        zxingReader.reset();
+      } catch (_) {}
+    }
+
     const container = document.getElementById("reader-qr-hp");
     if (container) {
       container.innerHTML = "";
@@ -2642,7 +2766,7 @@ window.kembaliKeMenuUtama = function () {
     isProcessingScan = false;
     targetScanField = null;
 
-    const modalScanner = document.getElementById("modalScannerQR");
+    const modalScanner = document.getElementById(MODAL_ID);
     if (modalScanner) modalScanner.style.display = "none";
   };
 })();
@@ -2806,9 +2930,9 @@ window.kembaliKeMenuUtama = function () {
   };
 
   const STOK_MASTER_DEFAULT_PKT = {
-    "PR-PKT40": 73,
-    "PR-PKT59": 876,
-    "PR-PKT82": 543
+    "PR-PKT40": 0,
+    "PR-PKT59": 0,
+    "PR-PKT82": 0
   };
 
   function getPengaliDariKode(kode) {
