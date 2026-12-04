@@ -17,6 +17,15 @@ function getarGlobal(pola = "tap") {
       return false;
     }
 
+    // Cegah [Intervention] Blocked call saat halaman baru dimuat sebelum ada interaksi user
+    if (
+      navigator.userActivation &&
+      !navigator.userActivation.isActive &&
+      !navigator.userActivation.hasBeenActive
+    ) {
+      return false;
+    }
+
     let durasi = pola;
     if (typeof pola === "string") {
       const preset = {
@@ -29,7 +38,7 @@ function getarGlobal(pola = "tap") {
       durasi = preset[pola] ?? 16;
     }
 
-    return navigator.vibrate(durasi);
+    return Boolean(navigator.vibrate(durasi));
   } catch (_) {
     return false;
   }
@@ -2241,6 +2250,7 @@ window.kembaliKeMenuUtama = function () {
   const ID_MODAL_SCAN    = "wh3-modal-scanner-rak";
 
   let modeAktif = "BECERAN";
+  let targetScanAktif = "beceran";
   let ekspresiKalk = "";
   let scanStream = null;
   let scanRafId = null;
@@ -2280,32 +2290,36 @@ window.kembaliKeMenuUtama = function () {
   }
 
   // --- 1. MODE BECERAN / UTUHAN ---
-  window.setMode = function (mode) {
+  window.setMode = function (mode, opts = {}) {
     const m = String(mode || "BECERAN").trim().toUpperCase() === "UTUHAN" ? "UTUHAN" : "BECERAN";
     modeAktif = m;
-    getar("tap");
+    if (opts.getar !== false) {
+      getar("tap");
+    }
 
-    const btnBeceran = document.getElementById("btn-mode-beceran") || document.querySelector('[onclick*="setMode(\'BECERAN\')"]');
-    const btnUtuhan  = document.getElementById("btn-mode-utuhan")  || document.querySelector('[onclick*="setMode(\'UTUHAN\')"]');
+    const btnBeceran = document.getElementById("mode-beceran") || document.getElementById("btn-mode-beceran");
+    const btnUtuhan  = document.getElementById("mode-utuhan")  || document.getElementById("btn-mode-utuhan");
 
     if (btnBeceran) btnBeceran.classList.toggle("active", m === "BECERAN");
     if (btnUtuhan)  btnUtuhan.classList.toggle("active", m === "UTUHAN");
 
-    const lblQty = document.getElementById("lbl-qty");
-    const inpQty = document.getElementById("f-qty");
-    const lblRak = document.getElementById("lbl-rak");
-    const inpRak = document.getElementById("f-rak");
+    const subBeceran = document.getElementById("subform-beceran");
+    const subUtuhan  = document.getElementById("subform-utuhan");
+    const inpQty     = document.getElementById("f-qty");
 
     if (m === "UTUHAN") {
-      if (lblQty) lblQty.textContent = "QTY UTUHAN";
-      if (inpQty) inpQty.placeholder = "QTY UTUHAN...";
-      if (lblRak) lblRak.textContent = "RAK UTUHAN";
-      if (inpRak) inpRak.placeholder = "RAK UTUHAN (MISAL: 3B01...)";
+      if (subBeceran) subBeceran.style.display = "none";
+      if (subUtuhan)  subUtuhan.style.display  = "block";
+      if (inpQty) {
+        inpQty.value = "";
+        inpQty.required = false;
+      }
     } else {
-      if (lblQty) lblQty.textContent = "QTY BECERAN";
-      if (inpQty) inpQty.placeholder = "QTY BECERAN...";
-      if (lblRak) lblRak.textContent = "RAK BECERAN";
-      if (inpRak) inpRak.placeholder = "RAK BECERAN (MISAL: 2A03...)";
+      if (subBeceran) subBeceran.style.display = "block";
+      if (subUtuhan)  subUtuhan.style.display  = "none";
+      if (inpQty) {
+        inpQty.required = true;
+      }
     }
   };
 
@@ -2350,34 +2364,56 @@ window.kembaliKeMenuUtama = function () {
       "padding:16px"
     ].join(";");
 
-    const tombol = [
-      "C", "⌫", "/", "*",
-      "7", "8", "9", "-",
-      "4", "5", "6", "+",
-      "1", "2", "3", "=",
-      "0", "."
-    ];
+    const btnNetral = "height:44px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;font-size:15px;font-weight:700;cursor:pointer;";
+    const btnOp     = "height:44px;border-radius:10px;border:1px solid #cbd5e1;background:#e2e8f0;color:#1e293b;font-size:15px;font-weight:800;cursor:pointer;";
+    const btnClear  = "height:44px;border-radius:10px;border:none;background:#ef4444;color:#ffffff;font-size:14px;font-weight:800;cursor:pointer;";
+    const btnEqual  = "grid-column:4;grid-row:4 / span 2;height:100%;min-height:96px;border-radius:12px;border:none;background:#f97316;color:#ffffff;font-size:20px;font-weight:800;cursor:pointer;";
 
     modal.innerHTML = `
-      <div style="width:100%;max-width:340px;background:#ffffff;border-radius:16px;box-shadow:0 20px 45px rgba(15,23,42,0.28);overflow:hidden;">
+      <div style="width:100%;max-width:340px;background:#ffffff;border-radius:16px;box-shadow:0 20px 45px rgba(15,23,42,0.32);overflow:hidden;">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #e2e8f0;">
-          <div style="font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;">🧮 KALKULATOR QTY (${modeAktif})</div>
-          <button type="button" id="wh3-kalk-tutup" style="width:26px;height:26px;border-radius:8px;border:none;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;cursor:pointer;">×</button>
+          <div style="font-size:12px;font-weight:800;color:#0f172a;letter-spacing:0.02em;text-transform:uppercase;">🧮 KALKULATOR QTY</div>
+          <button type="button" id="wh3-kalk-tutup" style="width:26px;height:26px;border-radius:8px;border:none;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;cursor:pointer;line-height:1;">×</button>
         </div>
-        <div style="padding:12px 14px;">
-          <div id="wh3-kalk-layar" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;background:#0f172a;color:#ffffff;font-size:20px;font-weight:800;text-align:right;margin-bottom:10px;overflow-x:auto;">0</div>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;">
-            ${tombol.map((t) => {
-              const isEq = t === "=";
-              const styleBtn = isEq
-                ? "grid-column:span 2;padding:11px;border-radius:10px;border:none;background:#ea580c;color:#ffffff;font-size:15px;font-weight:800;cursor:pointer;"
-                : "padding:11px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;font-size:14px;font-weight:700;cursor:pointer;";
-              return `<button type="button" data-kalk-key="${t}" style="${styleBtn}">${t}</button>`;
-            }).join("")}
+
+        <div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
+          <div id="wh3-kalk-layar" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;background:#0f172a;color:#ffffff;font-size:22px;font-weight:800;text-align:right;overflow-x:auto;">0</div>
+
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+            <button type="button" data-kalk-key="C" style="${btnClear}">C</button>
+            <button type="button" data-kalk-key="⌫" style="${btnOp}">⌫</button>
+            <button type="button" data-kalk-key="÷" style="${btnOp}">÷</button>
+            <button type="button" data-kalk-key="×" style="${btnOp}">×</button>
+
+            <button type="button" data-kalk-key="7" style="${btnNetral}">7</button>
+            <button type="button" data-kalk-key="8" style="${btnNetral}">8</button>
+            <button type="button" data-kalk-key="9" style="${btnNetral}">9</button>
+            <button type="button" data-kalk-key="-" style="${btnOp}">-</button>
+
+            <button type="button" data-kalk-key="4" style="${btnNetral}">4</button>
+            <button type="button" data-kalk-key="5" style="${btnNetral}">5</button>
+            <button type="button" data-kalk-key="6" style="${btnNetral}">6</button>
+            <button type="button" data-kalk-key="+" style="${btnOp}">+</button>
+
+            <button type="button" data-kalk-key="1" style="${btnNetral}">1</button>
+            <button type="button" data-kalk-key="2" style="${btnNetral}">2</button>
+            <button type="button" data-kalk-key="3" style="${btnNetral}">3</button>
+            <button type="button" data-kalk-key="=" style="${btnEqual}">=</button>
+
+            <button type="button" data-kalk-key="0" style="${btnNetral}">0</button>
+            <button type="button" data-kalk-key="00" style="${btnNetral}">00</button>
+            <button type="button" data-kalk-key="." style="${btnNetral}">.</button>
+            <div></div>
           </div>
-          <button type="button" id="wh3-kalk-pakai" style="width:100%;padding:10px;border-radius:10px;border:none;background:#16a34a;color:#ffffff;font-size:13px;font-weight:800;cursor:pointer;">
-            GUNAKAN HASIL QTY
-          </button>
+
+          <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:8px;padding-top:2px;">
+            <button type="button" id="wh3-kalk-batal" style="padding:10px;border-radius:10px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:12px;font-weight:800;cursor:pointer;">
+              BATAL
+            </button>
+            <button type="button" id="wh3-kalk-pakai" style="padding:10px;border-radius:10px;border:none;background:#10b981;color:#ffffff;font-size:12px;font-weight:800;cursor:pointer;">
+              ✓ GUNAKAN HASIL
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -2387,6 +2423,7 @@ window.kembaliKeMenuUtama = function () {
     });
 
     modal.querySelector("#wh3-kalk-tutup").addEventListener("click", tutupKalkulator);
+    modal.querySelector("#wh3-kalk-batal").addEventListener("click", tutupKalkulator);
 
     modal.querySelectorAll("[data-kalk-key]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2408,7 +2445,7 @@ window.kembaliKeMenuUtama = function () {
     });
 
     modal.querySelector("#wh3-kalk-pakai").addEventListener("click", () => {
-      let val = evaluasiEkspresiAman(ekspresiKalk);
+      const val = evaluasiEkspresiAman(ekspresiKalk);
       if (val === null || !Number.isFinite(val)) {
         tampilToast("Nilai qty tidak valid", "peringatan");
         return;
@@ -2441,6 +2478,10 @@ window.kembaliKeMenuUtama = function () {
     perbaruiLayarKalk();
   };
 
+  window.bukaKalkulatorHP = function () {
+    return window.bukaKalkulatorQty();
+  };
+
   // --- 3. SCANNER QR / BARCODE RAK ---
   function hentikanKameraScan() {
     if (scanRafId) {
@@ -2459,10 +2500,17 @@ window.kembaliKeMenuUtama = function () {
     if (modal) modal.style.display = "none";
   }
 
+  function getInputRakAktif(tipe = targetScanAktif) {
+    if (String(tipe).toLowerCase() === "utuhan") {
+      return document.getElementById("f-rak-utuhan");
+    }
+    return document.getElementById("f-rak-beceran");
+  }
+
   function terapkanHasilScanRak(teks) {
     const bersih = String(teks || "").trim().toUpperCase();
     if (!bersih) return;
-    const inpRak = document.getElementById("f-rak");
+    const inpRak = getInputRakAktif(targetScanAktif);
     if (inpRak) {
       inpRak.value = bersih;
       inpRak.dispatchEvent(new Event("input", { bubbles: true }));
@@ -2492,7 +2540,7 @@ window.kembaliKeMenuUtama = function () {
     modal.innerHTML = `
       <div style="width:100%;max-width:380px;background:#ffffff;border-radius:16px;box-shadow:0 20px 45px rgba(15,23,42,0.3);overflow:hidden;">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #e2e8f0;">
-          <div style="font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;">📷 SCAN QR / LOKASI RAK</div>
+          <div id="wh3-scan-judul" style="font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;">📷 SCAN QR / LOKASI RAK</div>
           <button type="button" id="wh3-scan-tutup" style="width:26px;height:26px;border-radius:8px;border:none;background:#f1f5f9;color:#475569;font-size:15px;font-weight:700;cursor:pointer;">×</button>
         </div>
         <div style="padding:14px;display:flex;flex-direction:column;gap:10px;">
@@ -2518,16 +2566,26 @@ window.kembaliKeMenuUtama = function () {
     return modal;
   }
 
-  window.bukaScannerRak = async function () {
+  window.bukaScannerRak = async function (tipe = null) {
+    targetScanAktif = tipe
+      ? (String(tipe).toLowerCase() === "utuhan" ? "utuhan" : "beceran")
+      : (modeAktif === "UTUHAN" ? "utuhan" : "beceran");
+
     const modal = pastikanModalScanner();
     modal.style.display = "flex";
     getar("tap");
 
+    const judulEl  = document.getElementById("wh3-scan-judul");
     const statusEl = document.getElementById("wh3-scan-status");
     const videoEl  = document.getElementById("wh3-scan-video");
     const manualEl = document.getElementById("wh3-scan-manual");
+    const inpRak   = getInputRakAktif(targetScanAktif);
+
+    if (judulEl) {
+      judulEl.textContent = `📷 SCAN QR RAK ${targetScanAktif.toUpperCase()}`;
+    }
     if (manualEl) {
-      manualEl.value = document.getElementById("f-rak")?.value || "";
+      manualEl.value = inpRak?.value || "";
       manualEl.focus();
     }
 
@@ -2583,17 +2641,27 @@ window.kembaliKeMenuUtama = function () {
     }
   };
 
-  // --- 4. RESET FORM & SUBMIT LAPANGAN ---
-  window.resetFormInput = function () {
-    getar("tap");
-    const elKode = document.getElementById("f-kode");
-    const elQty  = document.getElementById("f-qty");
-    const elRak  = document.getElementById("f-rak");
-    const saran  = document.getElementById("hp-saran-container");
+  window.bukaScannerQRHP = function (tipe = null) {
+    return window.bukaScannerRak(tipe);
+  };
 
-    if (elKode) elKode.value = "";
-    if (elQty)  elQty.value  = "";
-    if (elRak)  elRak.value  = "";
+  window.bukaScannerHP = function (tipe = null) {
+    return window.bukaScannerRak(tipe);
+  };
+
+  // --- 4. RESET FORM & SUBMIT LAPANGAN ---
+  window.resetForm = function () {
+    getar("tap");
+    const elKode     = document.getElementById("f-kode");
+    const elQty      = document.getElementById("f-qty");
+    const elRakBec   = document.getElementById("f-rak-beceran");
+    const elRakUtu   = document.getElementById("f-rak-utuhan");
+    const saran      = document.getElementById("hp-saran-container");
+
+    if (elKode)   elKode.value   = "";
+    if (elQty)    elQty.value    = "";
+    if (elRakBec) elRakBec.value = "";
+    if (elRakUtu) elRakUtu.value = "";
     if (saran) {
       saran.style.display = "none";
       saran.innerHTML = "";
@@ -2603,25 +2671,46 @@ window.kembaliKeMenuUtama = function () {
     }
   };
 
-  window.submitLapangan = async function () {
-    const elKode = document.getElementById("f-kode");
-    const elQty  = document.getElementById("f-qty");
-    const elRak  = document.getElementById("f-rak");
+  window.resetFormInput = window.resetForm;
+
+  window.submitLapangan = async function (event) {
+    if (event && typeof event.preventDefault === "function") {
+      event.preventDefault();
+    }
+
+    const elKode   = document.getElementById("f-kode");
+    const elQty    = document.getElementById("f-qty");
+    const elRakBec = document.getElementById("f-rak-beceran");
+    const elRakUtu = document.getElementById("f-rak-utuhan");
 
     const kode = String(elKode?.value || "").trim().toUpperCase();
-    const qty  = parseAngka(elQty?.value);
-    const rak  = String(elRak?.value || "-").trim().toUpperCase() || "-";
-
     if (!kode) {
       tampilToast("Kode barang wajib diisi!", "peringatan");
       if (elKode) elKode.focus();
       return;
     }
 
-    if (qty === null || qty <= 0) {
-      tampilToast("Qty input harus lebih dari 0!", "peringatan");
-      if (elQty) elQty.focus();
-      return;
+    let qty = null;
+    let rak = "-";
+
+    if (modeAktif === "UTUHAN") {
+      const rakUtuhanVal = String(elRakUtu?.value || "").trim().toUpperCase();
+      if (!rakUtuhanVal) {
+        tampilToast("Rak utuhan wajib diisi (1 rak = 1 utuhan)!", "peringatan");
+        if (elRakUtu) elRakUtu.focus();
+        return;
+      }
+      const daftarRak = rakUtuhanVal.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+      qty = Math.max(1, daftarRak.length);
+      rak = rakUtuhanVal;
+    } else {
+      qty = parseAngka(elQty?.value);
+      if (qty === null || qty <= 0) {
+        tampilToast("Qty beceran harus lebih dari 0!", "peringatan");
+        if (elQty) elQty.focus();
+        return;
+      }
+      rak = String(elRakBec?.value || "-").trim().toUpperCase() || "-";
     }
 
     const entryBaru = {
@@ -2643,7 +2732,6 @@ window.kembaliKeMenuUtama = function () {
     daftarRiwayat.push(entryBaru);
     localStorage.setItem(KEY_RIWAYAT_SESI, JSON.stringify(daftarRiwayat));
 
-    // Perbarui rekap hasil cek fisik per kode
     let cekMap = new Map();
     try {
       const rawCek = JSON.parse(localStorage.getItem(KEY_HASIL_CEK) || "[]");
@@ -2667,11 +2755,11 @@ window.kembaliKeMenuUtama = function () {
       uploaded: false
     };
 
-    prevCek.qty_fisik = (parseAngka(prevCek.qty_fisik) ?? 0) + qty;
-    prevCek.delta     = (parseAngka(prevCek.delta) ?? 0) + qty;
-    prevCek.rak       = rak;
-    prevCek.tipe      = modeAktif;
-    prevCek.jam       = entryBaru.jam;
+    prevCek.qty_fisik  = (parseAngka(prevCek.qty_fisik) ?? 0) + qty;
+    prevCek.delta      = (parseAngka(prevCek.delta) ?? 0) + qty;
+    prevCek.rak        = rak;
+    prevCek.tipe       = modeAktif;
+    prevCek.jam        = entryBaru.jam;
     prevCek.sudahInput = true;
     prevCek.uploaded   = false;
     cekMap.set(kode, prevCek);
@@ -2694,7 +2782,9 @@ window.kembaliKeMenuUtama = function () {
 
     tampilToast(`Tersimpan: ${kode} (${qty} ${modeAktif})`, "sukses");
 
-    if (elQty) elQty.value = "";
+    if (elQty)    elQty.value    = "";
+    if (elRakBec) elRakBec.value = "";
+    if (elRakUtu) elRakUtu.value = "";
     if (elKode) {
       elKode.value = "";
       elKode.focus();
@@ -2705,6 +2795,6 @@ window.kembaliKeMenuUtama = function () {
   };
 
   document.addEventListener("DOMContentLoaded", () => {
-    window.setMode("BECERAN");
+    window.setMode("BECERAN", { getar: false });
   });
 })();
