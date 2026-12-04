@@ -700,6 +700,52 @@
       font-weight: 400;
       color: #64748b;
     }
+
+    /* Tombol PKT di header kartu input */
+    .pkt-trigger-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid #fb5c00;
+      background: #fff7ed;
+      color: #ea580c;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+
+    .pkt-trigger-btn:hover,
+    .pkt-trigger-btn.active {
+      background: #fb5c00;
+      color: #ffffff;
+    }
+
+    .pkt-key {
+      padding: 7px 0;
+      border-radius: 7px;
+      border: 1px solid #fed7aa;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .pkt-key-op {
+      background: #ffedd5;
+      color: #c2410c;
+    }
+
+    .pkt-key-del {
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    .pkt-key-clr {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
   </style>
 </head>
 <body>
@@ -740,29 +786,21 @@
         </div>
       </div>
 
-      <!-- Riwayat Input dengan Custom Scroll -->
-      <div class="history-card">
-        <div class="section-head" style="margin-bottom:8px;">
-          <span class="section-title">↻ Terakhir Input</span>
-          <span style="font-size:10px;font-weight:800;color:var(--text-sub);" id="history-count"></span>
-        </div>
-        <div id="history-list" class="history-scroll">
-          <div class="history-meta" style="text-align:center;padding:8px 0;">
-            Belum ada riwayat input terbaru pada sesi ini.
-          </div>
-        </div>
-      </div>
-
       <!-- Form Input Lapangan -->
       <div class="surface-card">
         <div class="section-head">
-          <span class="section-title" id="form-heading">Input Fisik</span>
-          <div class="mode-switch-inline">
-            <button type="button" id="mode-beceran" class="mode-pill-btn active" onclick="setMode('BECERAN')">
-              Beceran
-            </button>
-            <button type="button" id="mode-utuhan" class="mode-pill-btn" onclick="setMode('UTUHAN')">
-              Utuhan
+          <span class="section-title" id="form-heading">INPUT FISIK</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="mode-switch-inline">
+              <button type="button" id="mode-beceran" class="mode-pill-btn active" onclick="setMode('BECERAN')">
+                Beceran
+              </button>
+              <button type="button" id="mode-utuhan" class="mode-pill-btn" onclick="setMode('UTUHAN')">
+                Utuhan
+              </button>
+            </div>
+            <button type="button" id="btn-mode-pkt" class="pkt-trigger-btn" onclick="bukaModalPKT()">
+              PKT
             </button>
           </div>
         </div>
@@ -852,6 +890,19 @@
             <button type="submit" class="btn-miui">Simpan</button>
           </div>
         </form>
+      </div>
+
+      <!-- Riwayat Input dengan Custom Scroll -->
+      <div class="history-card">
+        <div class="section-head" style="margin-bottom:8px;">
+          <span class="section-title">↻ Terakhir Input</span>
+          <span style="font-size:10px;font-weight:800;color:var(--text-sub);" id="history-count"></span>
+        </div>
+        <div id="history-list" class="history-scroll">
+          <div class="history-meta" style="text-align:center;padding:8px 0;">
+            Belum ada riwayat input terbaru pada sesi ini.
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1055,6 +1106,109 @@
         <button type="button" onclick="tutupModalMasterStokWH3()" style="padding:6px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-size:12px;font-weight:600;cursor:pointer;">
           Batal
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Input Khusus PKT (PR-PKT40 / PR-PKT59 / PR-PKT82) -->
+  <div id="modalInputPKT" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.75); z-index:99990; align-items:center; justify-content:center; padding:14px; box-sizing:border-box;">
+    <div style="background:#ffffff; width:100%; max-width:410px; max-height:92vh; overflow-y:auto; border-radius:16px; box-shadow:0 20px 45px rgba(15,23,42,0.4);">
+      <!-- Header -->
+      <div style="padding:12px 16px; background:#3c3c3c; color:#ffffff; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h3 id="pkt-modal-title" style="margin:0; font-size:13px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase;">INPUT STOK PKT</h3>
+          <div id="pkt-pengali-info" style="font-size:11px; color:#fdba74; margin-top:2px;">Pengali Karton: 0 pkt / karton • Stok Master: 0 PKT</div>
+        </div>
+        <button type="button" onclick="tutupModalPKT()" style="background:none; border:none; color:#fb5c00; font-size:26px; font-weight:bold; cursor:pointer; line-height:1;">×</button>
+      </div>
+
+      <div style="padding:14px; display:flex; flex-direction:column; gap:12px;">
+        <!-- Pilih / Konfirmasi Kode PKT -->
+        <div>
+          <label for="pkt-kode" style="display:block; font-size:11px; font-weight:700; color:#475569; margin-bottom:4px; text-transform:uppercase;">Jenis / Kode Barang PKT</label>
+          <select id="pkt-kode" onchange="pktSinkronPengali()" style="width:100%; padding:9px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:800; color:#0f172a; background:#f8fafc;">
+            <option value="PR-PKT40">PR-PKT40 (1 Karton = 6 PKT • Stok: )</option>
+            <option value="PR-PKT59">PR-PKT59 (1 Karton = 3 PKT • Stok: )</option>
+            <option value="PR-PKT82">PR-PKT82 (1 Karton = 6 PKT • Stok: )</option>
+          </select>
+        </div>
+
+        <!-- Beceran (Satuan Paket) -->
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px;">
+          <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:8px;">
+            <div>
+              <label for="pkt-beceran-expr" style="display:block; font-size:10px; font-weight:800; color:#475569; margin-bottom:4px; text-transform:uppercase;">Beceran (Satuan PKT)</label>
+              <input type="text" id="pkt-beceran-expr" placeholder="Misal: 5 atau 1+2" oninput="pktHitungUlang()" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:700; background:#fff; box-sizing:border-box;" />
+            </div>
+            <div>
+              <label for="pkt-rak-beceran" style="display:block; font-size:10px; font-weight:800; color:#475569; margin-bottom:4px; text-transform:uppercase;">Rak Beceran</label>
+              <input type="text" id="pkt-rak-beceran" placeholder="10A09" oninput="this.value=this.value.toUpperCase()" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:700; background:#fff; box-sizing:border-box;" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Karton + Kalkulator Ekspresi Berantai (77+89+80) -->
+        <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label for="pkt-karton-expr" style="font-size:10px; font-weight:800; color:#9a3412; text-transform:uppercase;">Hitungan Karton (Bisa Pakai +)</label>
+            <button type="button" onclick="pktToggleKeypad()" style="padding:3px 8px; border-radius:6px; border:1px solid #fb923c; background:#ffffff; color:#ea580c; font-size:10px; font-weight:800; cursor:pointer;">🧮 Kalkulator</button>
+          </div>
+
+          <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <input type="text" id="pkt-karton-expr" placeholder="Misal: 77+89+80" oninput="pktHitungUlang()" onkeydown="if(event.key==='Enter'){event.preventDefault();pktEvalKarton();}" style="flex:1; min-width:0; padding:8px 10px; border:1px solid #fdba74; border-radius:8px; font-size:12px; font-weight:800; background:#fff; box-sizing:border-box;" />
+            <button type="button" onclick="pktEvalKarton()" style="padding:0 11px; border:none; border-radius:8px; background:#ea580c; color:#fff; font-size:11px; font-weight:800; cursor:pointer;">=</button>
+          </div>
+
+          <!-- Keypad Kalkulator Opsional di dalam Modal PKT -->
+          <div id="pkt-keypad-box" style="display:none; grid-template-columns:repeat(4,1fr); gap:5px; margin-bottom:8px;">
+            <button type="button" class="pkt-key" onclick="pktKeyInput('7')">7</button>
+            <button type="button" class="pkt-key" onclick="pktKeyInput('8')">8</button>
+            <button type="button" class="pkt-key" onclick="pktKeyInput('9')">9</button>
+            <button type="button" class="pkt-key pkt-key-op" onclick="pktKeyInput('+')">+</button>
+
+            <button type="button" class="pkt-key" onclick="pktKeyInput('4')">4</button>
+            <button type="button" class="pkt-key" onclick="pktKeyInput('5')">5</button>
+            <button type="button" class="pkt-key" onclick="pktKeyInput('6')">6</button>
+            <button type="button" class="pkt-key pkt-key-op" onclick="pktKeyInput('-')">-</button>
+
+            <button type="button" class="pkt-key" onclick="pktKeyInput('1')">1</button>
+            <button type="button" class="pkt-key" onclick="pktKeyInput('2')">2</button>
+            <button type="button" class="pkt-key" onclick="pktKeyInput('3')">3</button>
+            <button type="button" class="pkt-key pkt-key-op" onclick="pktEvalKarton()">=</button>
+
+            <button type="button" class="pkt-key" onclick="pktKeyInput('0')">0</button>
+            <button type="button" class="pkt-key" onclick="pktKeyInput('00')">00</button>
+            <button type="button" class="pkt-key pkt-key-del" onclick="pktKeyBackspace()">⌫</button>
+            <button type="button" class="pkt-key pkt-key-clr" onclick="pktKeyClear()">C</button>
+          </div>
+
+          <div>
+            <label for="pkt-rak-utuhan" style="display:block; font-size:10px; font-weight:800; color:#9a3412; margin-bottom:4px; text-transform:uppercase;">Rak / Keterangan Utuhan</label>
+            <input type="text" id="pkt-rak-utuhan" placeholder="Misal: 12 atau 2A01" oninput="this.value=this.value.toUpperCase()" style="width:100%; padding:8px 10px; border:1px solid #fdba74; border-radius:8px; font-size:12px; font-weight:700; background:#fff; box-sizing:border-box;" />
+          </div>
+        </div>
+
+        <!-- Ringkasan Hasil Otomatis -->
+        <div style="background:#0f172a; color:#ffffff; border-radius:12px; padding:10px 12px; display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
+          <div>
+            <div style="font-size:9px; color:#94a3b8; text-transform:uppercase;">Total Karton</div>
+            <div id="pkt-out-karton" style="font-size:14px; font-weight:800; color:#fbbf24;">0</div>
+          </div>
+          <div>
+            <div style="font-size:9px; color:#94a3b8; text-transform:uppercase;">Utuhan (PKT)</div>
+            <div id="pkt-out-utuhan-pkt" style="font-size:14px; font-weight:800; color:#38bdf8;">0</div>
+          </div>
+          <div>
+            <div style="font-size:9px; color:#94a3b8; text-transform:uppercase;">Total Fisik PKT</div>
+            <div id="pkt-out-total-pkt" style="font-size:15px; font-weight:800; color:#4ade80;">0</div>
+          </div>
+        </div>
+
+        <!-- Tombol Aksi -->
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button type="button" onclick="tutupModalPKT()" style="padding:9px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#f1f5f9; color:#334155; font-size:12px; font-weight:700; cursor:pointer;">Batal</button>
+          <button type="button" onclick="simpanInputPKT()" style="padding:9px 16px; border:none; border-radius:8px; background:#fb5c00; color:#ffffff; font-size:12px; font-weight:800; cursor:pointer;">Simpan PKT</button>
+        </div>
       </div>
     </div>
   </div>
