@@ -29,34 +29,55 @@
       --r-sm: 10px;
     }
 
-    * {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
 
+    html,
     body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
       font-family: "Century Gothic", "Segoe UI", Arial, sans-serif;
       background: var(--surface-bg);
       color: var(--text-main);
-      min-height: 100vh;
     }
 
     .app-frame {
+      width: 100%;
       max-width: 440px;
       margin: 0 auto;
-      min-height: 100vh;
+      height: 100dvh;
+      max-height: 100dvh;
       background: var(--surface-bg);
-      padding: 16px 14px 98px;
+      padding: 12px 14px 86px;
       position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
 
     .tab-panel {
       display: none;
       flex-direction: column;
-      gap: 14px;
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 2px;
+      scrollbar-width: none;
       animation: fadeUp 0.18s ease-out;
+    }
+
+    .tab-panel::-webkit-scrollbar {
+      display: none;
     }
 
     .tab-panel.active {
@@ -64,17 +85,25 @@
     }
 
     @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     /* Kartu utama gelap melayang */
     .wallet-card {
+      flex-shrink: 0;
+      min-width: 0;
       background: linear-gradient(145deg, #232326 0%, #141416 100%);
       color: #ffffff;
       border-radius: var(--r-xl);
-      padding: 18px;
-      box-shadow: 0 14px 28px rgba(17, 24, 39, 0.16);
+      padding: 14px 16px;
+      box-shadow: 0 12px 24px rgba(17, 24, 39, 0.14);
       position: relative;
       overflow: hidden;
     }
@@ -96,6 +125,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      min-width: 0;
     }
 
     .wallet-tag {
@@ -106,20 +136,25 @@
       padding: 4px 10px;
       border-radius: 999px;
       letter-spacing: 0.6px;
+      flex-shrink: 0;
     }
 
     .wallet-period {
       font-size: 11px;
       color: var(--miui-orange-soft);
       font-weight: 700;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .wallet-body-split {
       display: grid;
-      grid-template-columns: 1.35fr 0.9fr;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
       gap: 12px;
       align-items: center;
-      margin-top: 12px;
+      margin-top: 10px;
     }
 
     .wallet-sub {
@@ -129,9 +164,9 @@
     }
 
     .wallet-main-num {
-      font-size: 26px;
+      font-size: 24px;
       font-weight: 900;
-      margin-top: 4px;
+      margin-top: 3px;
       letter-spacing: -0.5px;
       line-height: 1.1;
     }
@@ -145,16 +180,17 @@
     .wallet-meta-note {
       font-size: 10px;
       color: #d4d4d8;
-      margin-top: 6px;
+      margin-top: 4px;
       font-weight: 700;
     }
 
     .wallet-metrics-col {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
       padding-left: 12px;
       border-left: 1px solid rgba(255, 255, 255, 0.12);
+      min-width: 0;
     }
 
     .metric-row-item {
@@ -164,7 +200,8 @@
       gap: 8px;
       background: rgba(255, 255, 255, 0.05);
       border-radius: 10px;
-      padding: 6px 9px;
+      padding: 5px 9px;
+      min-width: 0;
     }
 
     .metric-row-item .m-label {
@@ -174,7 +211,7 @@
     }
 
     .metric-row-item .m-val {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 900;
       color: #ffffff;
     }
@@ -183,16 +220,30 @@
     .surface-card {
       background: var(--card-bg);
       border-radius: var(--r-xl);
-      padding: 16px;
+      padding: 13px 14px;
       box-shadow: 0 8px 20px rgba(17, 24, 39, 0.05);
       border: 1px solid var(--line-soft);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    #panel-review .surface-card,
+    #panel-selisih .surface-card {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
     }
 
     .section-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+      min-width: 0;
     }
 
     .section-title {
@@ -203,15 +254,17 @@
 
     /* Riwayat hingga 3 data terakhir dengan custom scrollbar */
     .history-card {
+      flex-shrink: 0;
+      min-width: 0;
       background: var(--card-bg);
       border-radius: var(--r-xl);
-      padding: 13px 14px;
+      padding: 11px 13px;
       box-shadow: 0 8px 20px rgba(17, 24, 39, 0.05);
       border: 1px solid var(--line-soft);
     }
 
     .history-scroll {
-      max-height: 132px;
+      max-height: 112px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -240,7 +293,7 @@
     }
 
     .history-entry {
-      min-height: 40px;
+      min-height: 38px;
       flex-shrink: 0;
       display: flex;
       align-items: center;
@@ -251,6 +304,7 @@
       border-left: 3px solid var(--miui-orange);
       border-radius: var(--r-sm);
       padding: 6px 10px;
+      min-width: 0;
     }
 
     .history-entry.is-newest {
@@ -294,6 +348,7 @@
       padding: 3px;
       border-radius: 999px;
       gap: 3px;
+      flex-shrink: 0;
     }
 
     .mode-pill-btn {
@@ -330,7 +385,7 @@
       top: 100%;
       left: 0;
       width: 100%;
-      max-height: 140px;
+      max-height: 150px;
       overflow-y: auto;
       background: #ffffff;
       border: 1px solid #cbd5e1;
@@ -358,13 +413,13 @@
 
     /* Tombol kalkulator & scan QR di samping input */
     .tool-icon-btn {
-      width: 44px;
+      width: 42px;
       flex-shrink: 0;
       border: none;
       border-radius: var(--r-sm);
       background: var(--miui-orange);
       color: #ffffff;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 900;
       cursor: pointer;
       display: inline-flex;
@@ -379,7 +434,12 @@
 
     /* Form */
     .field {
-      margin-bottom: 11px;
+      margin-bottom: 9px;
+      min-width: 0;
+    }
+
+    .field:last-of-type {
+      margin-bottom: 0;
     }
 
     .field-label {
@@ -388,18 +448,20 @@
       font-weight: 800;
       color: var(--text-sub);
       text-transform: uppercase;
-      margin-bottom: 5px;
+      margin-bottom: 4px;
       letter-spacing: 0.4px;
     }
 
     .input-group {
       display: flex;
       gap: 8px;
+      min-width: 0;
     }
 
     .input-box {
       width: 100%;
-      padding: 11px 13px;
+      min-width: 0;
+      padding: 9px 12px;
       border-radius: var(--r-sm);
       border: 1px solid #d1d5db;
       background: var(--card-soft);
@@ -418,9 +480,9 @@
 
     .btn-row {
       display: grid;
-      grid-template-columns: 1fr 2fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
       gap: 8px;
-      margin-top: 14px;
+      margin-top: 11px;
     }
 
     .btn-ghost {
@@ -428,7 +490,7 @@
       color: #374151;
       border: none;
       border-radius: var(--r-sm);
-      padding: 12px;
+      padding: 10px 12px;
       font-size: 11px;
       font-weight: 900;
       text-transform: uppercase;
@@ -440,7 +502,7 @@
       color: #ffffff;
       border: none;
       border-radius: var(--r-sm);
-      padding: 12px;
+      padding: 10px 12px;
       font-size: 11px;
       font-weight: 900;
       text-transform: uppercase;
@@ -457,8 +519,14 @@
     .chips {
       display: flex;
       gap: 6px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       overflow-x: auto;
+      flex-shrink: 0;
+      scrollbar-width: none;
+    }
+
+    .chips::-webkit-scrollbar {
+      display: none;
     }
 
     .chip {
@@ -471,6 +539,7 @@
       font-weight: 800;
       text-transform: uppercase;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     .chip.active {
@@ -483,6 +552,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      min-width: 0;
     }
 
     .row-card {
@@ -494,6 +564,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      min-width: 0;
     }
 
     .row-code {
@@ -510,6 +581,7 @@
 
     .row-right {
       text-align: right;
+      flex-shrink: 0;
     }
 
     .row-qty {
@@ -541,7 +613,7 @@
       background: var(--card-soft);
       border: 1px solid var(--line-soft);
       border-radius: var(--r-md);
-      padding: 12px 14px;
+      padding: 11px 13px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -555,7 +627,7 @@
     /* Floating Pill Bottom Navbar */
     .floating-nav {
       position: fixed;
-      bottom: 14px;
+      bottom: 12px;
       left: 50%;
       transform: translateX(-50%);
       width: calc(100% - 28px);
@@ -625,11 +697,12 @@
 
     /* Kartu tombol kembali terpisah ala Keluar Akun */
     .logout-style-card {
+      flex-shrink: 0;
       width: 100%;
       background: var(--card-bg);
       border: 1px solid var(--line-soft);
       border-radius: var(--r-xl);
-      padding: 13px 16px;
+      padding: 12px 15px;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -644,8 +717,8 @@
     }
 
     .logout-icon-wrap {
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
       background: var(--miui-orange-tint);
       color: var(--miui-orange);
@@ -664,7 +737,7 @@
 
     /* Saran Kode */
     #hp-saran-container {
-      max-height: 220px;
+      max-height: 200px;
       overflow-y: auto;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
@@ -715,6 +788,7 @@
       letter-spacing: 0.04em;
       cursor: pointer;
       line-height: 1.2;
+      flex-shrink: 0;
     }
 
     .pkt-trigger-btn:hover,
