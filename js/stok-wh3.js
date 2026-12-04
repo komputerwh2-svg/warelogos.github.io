@@ -54,69 +54,85 @@ function pasangStyleAnimasiWH3() {
   style.textContent = `
     .tab-panel {
       will-change: transform, opacity;
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    .tab-panel.wh3-panel-keluar {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
     }
 
     .tab-panel.wh3-slide-masuk-kanan {
-      animation: wh3SlideMasukDariKanan 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      position: relative;
+      z-index: 2;
+      animation: wh3SlideMasukDariKanan 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .tab-panel.wh3-slide-masuk-kiri {
-      animation: wh3SlideMasukDariKiri 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      position: relative;
+      z-index: 2;
+      animation: wh3SlideMasukDariKiri 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .tab-panel.wh3-slide-keluar-kiri {
-      animation: wh3SlideKeluarKeKiri 240ms cubic-bezier(0.32, 0, 0.67, 0) both;
+      animation: wh3SlideKeluarKeKiri 220ms cubic-bezier(0.32, 0, 0.67, 0) both;
     }
 
     .tab-panel.wh3-slide-keluar-kanan {
-      animation: wh3SlideKeluarKeKanan 240ms cubic-bezier(0.32, 0, 0.67, 0) both;
+      animation: wh3SlideKeluarKeKanan 220ms cubic-bezier(0.32, 0, 0.67, 0) both;
     }
 
     @keyframes wh3SlideMasukDariKanan {
       0% {
         opacity: 0.25;
-        transform: translate3d(38px, 0, 0) scale(0.985);
+        transform: translate3d(24px, 0, 0);
       }
       100% {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0);
       }
     }
 
     @keyframes wh3SlideMasukDariKiri {
       0% {
         opacity: 0.25;
-        transform: translate3d(-38px, 0, 0) scale(0.985);
+        transform: translate3d(-24px, 0, 0);
       }
       100% {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0);
       }
     }
 
     @keyframes wh3SlideKeluarKeKiri {
       0% {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0);
       }
       100% {
         opacity: 0;
-        transform: translate3d(-26px, 0, 0) scale(0.988);
+        transform: translate3d(-20px, 0, 0);
       }
     }
 
     @keyframes wh3SlideKeluarKeKanan {
       0% {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0);
       }
       100% {
         opacity: 0;
-        transform: translate3d(26px, 0, 0) scale(0.988);
+        transform: translate3d(20px, 0, 0);
       }
     }
 
-    /* Efek sembul magnification ala iPhone pada navbar */
+    /* Efek sembul magnification pada navbar */
     .f-nav-btn {
       transition:
         transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -154,11 +170,17 @@ function pasangStyleAnimasiWH3() {
 function bersihkanKelasAnimasiPanel(panel) {
   if (!panel) return;
   panel.classList.remove(
+    "wh3-panel-keluar",
     "wh3-slide-masuk-kanan",
     "wh3-slide-masuk-kiri",
     "wh3-slide-keluar-kiri",
     "wh3-slide-keluar-kanan"
   );
+  panel.style.left = "";
+  panel.style.right = "";
+  panel.style.top = "";
+  panel.style.bottom = "";
+  panel.style.width = "";
 }
 
 function getArahGeserTab(tabLama, tabBaru) {
@@ -195,7 +217,7 @@ function pindahTab(idTab, opsi = {}) {
     const isAktif = tabBtn === targetId;
     btn.classList.remove("active");
     if (isAktif) {
-      void btn.offsetWidth; // trigger ulang animasi sembul saat diklik
+      void btn.offsetWidth;
       btn.classList.add("active");
     }
   });
@@ -212,7 +234,7 @@ function pindahTab(idTab, opsi = {}) {
     return;
   }
 
-  // Sembunyikan panel lain yang tidak terlibat
+  // Sembunyikan panel lain yang tidak terlibat dan bersihkan sisa animasi sebelumnya
   document.querySelectorAll(".tab-panel").forEach((panel) => {
     if (panel !== panelBaru && panel !== panelLama) {
       panel.classList.remove("active");
@@ -225,6 +247,8 @@ function pindahTab(idTab, opsi = {}) {
 
   if (instan || !panelLama || panelLama === panelBaru) {
     bersihkanKelasAnimasiPanel(panelBaru);
+    panelBaru.scrollTop = 0;
+    panelBaru.scrollLeft = 0;
     panelBaru.classList.add("active");
     jalankanHookTab(targetId);
     return;
@@ -234,11 +258,21 @@ function pindahTab(idTab, opsi = {}) {
   bersihkanKelasAnimasiPanel(panelLama);
   bersihkanKelasAnimasiPanel(panelBaru);
 
-  // Panel baru tampil & meluncur halus sesuai arah (dari kanan jika geser ke kanan, dari kiri jika ke kiri)
+  // Kunci ukuran panelLama sebelum dijadikan absolute agar tidak menyempit/melebar saat keluar
+  const rectLama = panelLama.getBoundingClientRect();
+  const parentRect = panelLama.offsetParent
+    ? panelLama.offsetParent.getBoundingClientRect()
+    : rectLama;
+
+  panelBaru.scrollTop = 0;
+  panelBaru.scrollLeft = 0;
   panelBaru.classList.add("active");
   panelBaru.classList.add(arah === "kanan" ? "wh3-slide-masuk-kanan" : "wh3-slide-masuk-kiri");
 
-  // Panel lama bergeser keluar searah lalu disembunyikan
+  panelLama.style.top = `${Math.max(0, rectLama.top - parentRect.top)}px`;
+  panelLama.style.left = `${Math.max(0, rectLama.left - parentRect.left)}px`;
+  panelLama.style.width = `${rectLama.width}px`;
+  panelLama.classList.add("wh3-panel-keluar");
   panelLama.classList.add(arah === "kanan" ? "wh3-slide-keluar-kiri" : "wh3-slide-keluar-kanan");
 
   jalankanHookTab(targetId);
@@ -250,7 +284,7 @@ function pindahTab(idTab, opsi = {}) {
     bersihkanKelasAnimasiPanel(panelLama);
     bersihkanKelasAnimasiPanel(panelBaru);
     sedangTransisiTab = false;
-  }, 340);
+  }, 320);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
