@@ -1473,7 +1473,7 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
   }
   .col-no {
     width: 32px;
-    text-align: right;
+    text-align: left;
     padding-right: 6px !important;
     font-size: 10.5px;
   }
@@ -1663,8 +1663,6 @@ function buildSingleSheetHtml(meta = {}, items = [], noDokList = [], hasNextShee
     };
 
     const listItems = Array.isArray(items) ? items : Object.values(items || {});
-
-    // Perkiraan kasar kapasitas baris per lembar F4 portrait (sekitar 36 baris)
     const perkiraanTotalHal = Math.max(1, Math.ceil(listItems.length / 36));
 
     const totalQty = listItems.reduce((acc, item) => {
@@ -1709,10 +1707,10 @@ function buildSingleSheetHtml(meta = {}, items = [], noDokList = [], hasNextShee
     <div class="top-header">
       <div class="company-top">
         <span>PT. ULAM TIBA HALIM</span>
-        <span>FORM PENYIAPAN BARANG</span>
+        <span>FORM PENYIAPAN</span>
       </div>
       <div class="depo-line">NAMA DEPO&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: Head Office</div>
-      <div class="doc-title">SURAT JALAN</div>
+      <div class="doc-title">FORM PENYIAPAN BARANG</div>
 
       <table class="info-table">
         <tr>
@@ -1852,7 +1850,7 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
     border-bottom: 1px solid #000;
     font-weight: bold;
     text-align: left;
-    padding: 2.5px 4px;
+    padding: 2.5px 2px;
     font-size: 11px;
     white-space: nowrap;
   }
@@ -1860,7 +1858,7 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
     break-inside: avoid;
   }
   .main-table tbody td {
-    padding: 1.5px 4px;
+    padding: 1.5px 2px;
     vertical-align: middle;
   }
   .main-table tbody tr:not(.total-row) td.col-no,
@@ -1870,37 +1868,39 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
     border-bottom: 1px solid #d1d5db;
     border-right: none;
   }
+  /* Kiri 50% (NO + KODE + JUMLAH + NAMA PRODUK) dan Kanan 50% (LOKASI RAK PENYIAPAN) */
   .col-no {
-    width: 32px;
+    width: 26px;
     text-align: right;
-    padding-right: 6px !important;
+    padding-right: 4px !important;
     font-size: 10.5px;
   }
   .col-kode {
-    width: 88px;
+    width: 76px;
     overflow: hidden;
     text-overflow: clip;
     white-space: nowrap;
     font-size: 10.5px;
   }
   .col-jml {
-    width: 82px;
+    width: 68px;
     text-align: left;
     white-space: nowrap;
     font-size: 10.5px;
+    padding-right: 4px !important;
   }
   .col-nama {
-    width: 26%;
-    max-width: 26%;
+    width: auto;
     font-size: 8px;
     line-height: 1.15;
     overflow: hidden;
     text-overflow: clip;
     white-space: nowrap;
-    padding-right: 6px !important;
+    padding-left: 2px !important;
+    padding-right: 8px !important;
   }
   .col-rak {
-    width: 40%;
+    width: 50%;
     border: none !important;
     background: transparent;
   }
@@ -1918,7 +1918,7 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
     border-top: 1px solid #9ca3af;
     border-bottom: 1px solid #9ca3af;
     font-weight: bold;
-    padding: 2.5px 4px;
+    padding: 2.5px 2px;
     font-size: 11px;
   }
   .total-row td.col-nama,
