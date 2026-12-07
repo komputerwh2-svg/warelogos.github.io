@@ -894,6 +894,8 @@ async function parseAndSaveFdn(fileContent, forcedTipe = null) {
 
 
 // Modal Cetak Penyiapan
+window._pilihanGabungPenyiapan = [];
+
 function closeModalCetakPenyiapan() {
     const modal = document.getElementById('modal-cetak-penyiapan');
     if (modal) {
@@ -961,6 +963,219 @@ function gabungkanItemPenyiapan(listItems) {
     return Array.from(mapItem.values());
 }
 
+function tampilkanPesanPenyiapan(msg) {
+    if (typeof miuiAlert === 'function') {
+        miuiAlert(msg);
+    } else {
+        alert(msg);
+    }
+}
+
+function konfirmasiGabungPenyiapan(msg, onYa, onBatal) {
+    if (typeof miuiConfirm === 'function') {
+        miuiConfirm(msg, onYa, onBatal);
+    } else if (confirm(msg)) {
+        if (typeof onYa === 'function') onYa();
+    } else if (typeof onBatal === 'function') {
+        onBatal();
+    }
+}
+
+function perbaruiTombolGabungPenyiapan() {
+    const btn = document.getElementById('btn-gabung-terpilih-penyiapan');
+    const count = (window._pilihanGabungPenyiapan || []).length;
+    if (!btn) return;
+    if (count >= 2) {
+        btn.classList.remove('hidden');
+        btn.textContent = `Gabungkan (${count})`;
+    } else {
+        btn.classList.add('hidden');
+    }
+}
+
+function onToggleGabungPenyiapan(index, checkboxEl) {
+    const daftar = Array.isArray(window._daftarCetakPenyiapan) ? window._daftarCetakPenyiapan : [];
+    const target = daftar[index];
+    if (!target) return;
+
+    const checked = Boolean(checkboxEl && checkboxEl.checked);
+    let terpilih = Array.isArray(window._pilihanGabungPenyiapan) ? [...window._pilihanGabungPenyiapan] : [];
+
+    if (!checked) {
+        window._pilihanGabungPenyiapan = terpilih.filter(i => i !== index);
+        perbaruiTombolGabungPenyiapan();
+        return;
+    }
+
+    if (terpilih.length > 0) {
+        const acuan = daftar[terpilih[0]];
+        if (acuan && acuan.tujuan !== target.tujuan) {
+            checkboxEl.checked = false;
+            tampilkanPesanPenyiapan(`Tujuan berbeda (${acuan.tujuan} vs ${target.tujuan}) tidak bisa digabung.`);
+            return;
+        }
+    }
+
+    if (!terpilih.includes(index)) {
+        terpilih.push(index);
+    }
+    window._pilihanGabungPenyiapan = terpilih;
+    perbaruiTombolGabungPenyiapan();
+
+    if (terpilih.length >= 2) {
+        const noRingkas = terpilih
+            .map(i => (daftar[i]?.noDokList || []).map(d => d.replace(/\D/g, '').slice(-5) || d).join(' + '))
+            .join(' + ');
+
+        konfirmasiGabungPenyiapan(
+            `Tujuan sama (${target.tujuan}). Gabungkan data terpilih (${noRingkas}) menjadi satu form penyiapan?`,
+            function () {
+                gabungkanBarisTerpilihPenyiapan();
+            },
+            function () {
+                perbaruiTombolGabungPenyiapan();
+            }
+        );
+    }
+}
+
+function gabungkanBarisTerpilihPenyiapan() {
+    const daftar = Array.isArray(window._daftarCetakPenyiapan) ? window._daftarCetakPenyiapan : [];
+    const idxList = Array.isArray(window._pilihanGabungPenyiapan)
+        ? [...new Set(window._pilihanGabungPenyiapan)].sort((a, b) => a - b)
+        : [];
+
+    if (idxList.length < 2) {
+        tampilkanPesanPenyiapan('Pilih minimal 2 baris dengan tujuan yang sama untuk digabung.');
+        return;
+    }
+
+    const grupDipilih = idxList.map(i => daftar[i]).filter(Boolean);
+    const tujuanAcuan = grupDipilih[0].tujuan;
+    if (grupDipilih.some(g => g.tujuan !== tujuanAcuan)) {
+        tampilkanPesanPenyiapan('Tujuan berbeda tidak bisa digabung.');
+        return;
+    }
+
+    const noDokGabung = [];
+    const gudangGabung = [];
+    const pengemudiGabung = [];
+    const ketGabung = [];
+    const rawItemsGabung = [];
+
+    grupDipilih.forEach(g => {
+        (g.noDokList || []).forEach(d => {
+            if (d && !noDokGabung.includes(d)) noDokGabung.push(d);
+        });
+        (g.gudangList || []).forEach(gd => {
+            if (gd && !gudangGabung.includes(gd)) gudangGabung.push(gd);
+        });
+        const p = normalisasiTeksCetak(g.pengemudi);
+        if (p && p !== '-' && !pengemudiGabung.includes(p)) {
+            pengemudiGabung.push(p);
+        }
+        const k = String(g.keterangan || '-').replace(/\s+/g, ' ').trim();
+        if (!isKeteranganKosong(k) && !ketGabung.includes(k)) {
+            ketGabung.push(k);
+        }
+        rawItemsGabung.push(...(g.rawItems || []));
+    });
+
+    const firstIdx = idxList[0];
+    const base = grupDipilih[0];
+    const gudangTampil = (gudangGabung.length > 0 ? gudangGabung : ['WH-2']).join(' + ');
+    const pengemudiTampil = pengemudiGabung.length > 0 ? pengemudiGabung.join(' / ') : '-';
+    const keteranganTampil = ketGabung.length > 0 ? ketGabung.join(' + ') : '-';
+
+    const grupBaru = {
+        ...base,
+        groupKey: `MANUAL__${tujuanAcuan}__${Date.now()}`,
+        tujuan: tujuanAcuan,
+        gudangList: gudangGabung.length > 0 ? gudangGabung : ['WH-2'],
+        gudangTampil,
+        pengemudi: pengemudiTampil,
+        keterangan: keteranganTampil,
+        noDokList: noDokGabung,
+        rawItems: rawItemsGabung,
+        mergedItems: gabungkanItemPenyiapan(rawItemsGabung),
+        isGabungManual: true,
+        metaSample: {
+            ...base.metaSample,
+            dari_gudang: gudangTampil,
+            tujuan: tujuanAcuan,
+            pengemudi: pengemudiTampil,
+            keterangan: keteranganTampil
+        }
+    };
+
+    const sisaDaftar = daftar.filter((_, i) => !idxList.includes(i));
+    sisaDaftar.splice(firstIdx, 0, grupBaru);
+
+    window._daftarCetakPenyiapan = sisaDaftar.map((g, i) => ({ ...g, index: i }));
+    window._pilihanGabungPenyiapan = [];
+
+    renderUlangDaftarCetakPenyiapan();
+}
+
+function renderUlangDaftarCetakPenyiapan() {
+    const listEl = document.getElementById('cetak-penyiapan-list');
+    const subEl = document.getElementById('cetak-penyiapan-subtitle');
+    const daftar = Array.isArray(window._daftarCetakPenyiapan) ? window._daftarCetakPenyiapan : [];
+
+    if (subEl) {
+        const datePart = subEl.textContent.split('• Total Entri Cetak:')[0].trim();
+        subEl.textContent = `${datePart} • Total Entri Cetak: ${daftar.length}`;
+    }
+
+    if (listEl) {
+        listEl.innerHTML = daftar.map((g, i) => {
+            const noDok5List = (g.noDokList || []).map(d => d.replace(/\D/g, '').slice(-5) || d);
+            const noDokTampil = noDok5List.length > 0 ? noDok5List.join(' + ') : '-';
+            const jumlahItem = (g.mergedItems || []).length;
+            const pengemudiStr = g.metaSample?.pengemudi || g.pengemudi || '-';
+            const kendaraanStr = g.metaSample?.kendaraan || '-';
+            const keteranganStr = g.metaSample?.keterangan || g.keterangan || '-';
+            const gudangStr = g.gudangTampil || g.gudang || 'WH-2';
+            const checkedAttr = (window._pilihanGabungPenyiapan || []).includes(i) ? 'checked' : '';
+
+            const badges = [];
+            if (g.isGabungManual) {
+                badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 rounded">GABUNGAN MANUAL (${(g.noDokList || []).length} FDN)</span>`);
+            } else if (!isKeteranganKosong(keteranganStr)) {
+                badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-300 rounded">KET: ${keteranganStr}</span>`);
+            } else if ((g.noDokList || []).length > 1) {
+                badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-300 rounded">GABUNGAN (${g.noDokList.length} FDN)</span>`);
+            } else {
+                badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-300 rounded">Hanya 1 FDN</span>`);
+            }
+
+            return `
+                <div class="w-full p-2.5 rounded border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition flex items-center justify-between gap-3">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <input type="checkbox" ${checkedAttr} onclick="event.stopPropagation()" onchange="onToggleGabungPenyiapan(${i}, this)" title="Pilih untuk gabung tujuan sama" class="mt-0.5 h-4 w-4 accent-blue-700 cursor-pointer shrink-0">
+                        <button type="button" onclick="eksekusiCetakGrupPenyiapan(${i})" class="text-left min-w-0">
+                            <div class="text-xs font-bold text-slate-800 truncate">
+                                ${i + 1}. ${noDokTampil} - ${g.tujuan} (${gudangStr})
+                            </div>
+                            <div class="text-[11px] text-slate-600 mt-0.5">
+                                ${jumlahItem} Item - Pengemudi: ${pengemudiStr} - Kendaraan: ${kendaraanStr} - Keterangan: ${keteranganStr}
+                            </div>
+                        </button>
+                    </div>
+                    <div class="flex flex-col items-end gap-1.5 shrink-0">
+                        ${badges.join('')}
+                        <button type="button" onclick="eksekusiCetakGrupPenyiapan(${i})" class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-tight text-blue-700 bg-blue-50 hover:bg-blue-600 hover:text-white border border-blue-300 hover:border-blue-600 rounded shadow-2xs transition whitespace-nowrap">
+                            CETAK 1 TUJUAN
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    perbaruiTombolGabungPenyiapan();
+}
+
 async function cetakFormPenyiapanDariHeader() {
     try {
         const selectTgl = document.getElementById('input-tgl-muat');
@@ -969,21 +1184,13 @@ async function cetakFormPenyiapanDariHeader() {
             : (window.currentTanggalMuatId || '');
 
         if (!dateId) {
-            if (typeof miuiAlert === 'function') {
-                miuiAlert('Pilih Tanggal Muat terlebih dahulu sebelum mencetak form penyiapan.');
-            } else {
-                alert('Pilih Tanggal Muat terlebih dahulu.');
-            }
+            tampilkanPesanPenyiapan('Pilih Tanggal Muat terlebih dahulu sebelum mencetak form penyiapan.');
             return;
         }
 
         const snapshot = await firebase.database().ref(`muat_fdn/${dateId}/datatujuan`).once('value');
         if (!snapshot.exists()) {
-            if (typeof miuiAlert === 'function') {
-                miuiAlert(`Tidak ada data FDN pada tanggal ${dateId}.`);
-            } else {
-                alert(`Tidak ada data FDN pada tanggal ${dateId}.`);
-            }
+            tampilkanPesanPenyiapan(`Tidak ada data FDN pada tanggal ${dateId}.`);
             return;
         }
 
@@ -1052,64 +1259,40 @@ async function cetakFormPenyiapanDariHeader() {
             };
         });
 
-        const modal = document.getElementById('modal-cetak-penyiapan');
-        const listEl = document.getElementById('cetak-penyiapan-list');
-        const subEl = document.getElementById('cetak-penyiapan-subtitle');
+        window._pilihanGabungPenyiapan = [];
 
+        const subEl = document.getElementById('cetak-penyiapan-subtitle');
         if (subEl) {
             subEl.textContent = `Tanggal Muat: ${dateId} • Total Entri Cetak: ${window._daftarCetakPenyiapan.length}`;
         }
 
-        if (listEl) {
-            listEl.innerHTML = window._daftarCetakPenyiapan.map((g, i) => {
-                const noDok5List = g.noDokList.map(d => d.replace(/\D/g, '').slice(-5) || d);
-                const noDokTampil = noDok5List.length > 0 ? noDok5List.join(' + ') : '-';
-                const jumlahItem = g.mergedItems.length;
-                const pengemudiStr = g.metaSample.pengemudi || '-';
-                const kendaraanStr = g.metaSample.kendaraan || '-';
-                const keteranganStr = g.metaSample.keterangan || '-';
+        renderUlangDaftarCetakPenyiapan();
 
-                const badges = [];
-                if (!isKeteranganKosong(keteranganStr)) {
-                    badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-300 rounded">KET: ${keteranganStr}</span>`);
-                } else if (g.noDokList.length > 1) {
-                    badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-300 rounded">GABUNG (${g.noDokList.length} FDN)</span>`);
-                } else {
-                    badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-300 rounded">SENDIRI</span>`);
-                }
-
-                return `
-                    <button type="button" onclick="eksekusiCetakGrupPenyiapan(${i})" class="w-full text-left p-2.5 rounded border border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 transition flex items-center justify-between gap-2">
-                        <div>
-                            <div class="text-xs font-bold text-slate-800">
-                                ${i + 1}. ${noDokTampil} - ${g.tujuan} (${g.gudangTampil})
-                            </div>
-                            <div class="text-[11px] text-slate-600 mt-0.5">
-                                ${jumlahItem} Item - Pengemudi: ${pengemudiStr} - Kendaraan: ${kendaraanStr} - Keterangan: ${keteranganStr}
-                            </div>
-                        </div>
-                        <div class="flex flex-col items-end gap-1 shrink-0">
-                            ${badges.join('')}
-                            <span class="text-[11px] font-bold text-blue-700">CETAK →</span>
-                        </div>
-                    </button>
-                `;
-            }).join('');
-        }
-
+        const modal = document.getElementById('modal-cetak-penyiapan');
         if (modal) {
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         }
     } catch (err) {
         console.error('Gagal membuka modal cetak penyiapan:', err);
-        if (typeof miuiAlert === 'function') {
-            miuiAlert('Gagal memuat daftar cetak form penyiapan.');
-        } else {
-            alert('Gagal memuat daftar cetak form penyiapan.');
-        }
+        tampilkanPesanPenyiapan('Gagal memuat daftar cetak form penyiapan.');
     }
 }
+
+function eksekusiCetakGrupPenyiapan(index) {
+    const list = window._daftarCetakPenyiapan || [];
+    const grup = list[index];
+    if (!grup) return;
+
+    closeModalCetakPenyiapan();
+    cetakFormPenyiapan1Lembar(grup.metaSample, grup.mergedItems, grup.noDokList);
+}
+
+window.closeModalCetakPenyiapan = closeModalCetakPenyiapan;
+window.onToggleGabungPenyiapan = onToggleGabungPenyiapan;
+window.gabungkanBarisTerpilihPenyiapan = gabungkanBarisTerpilihPenyiapan;
+window.cetakFormPenyiapanDariHeader = cetakFormPenyiapanDariHeader;
+window.eksekusiCetakGrupPenyiapan = eksekusiCetakGrupPenyiapan;
 
 function eksekusiCetakGrupPenyiapan(index) {
     const list = window._daftarCetakPenyiapan || [];
