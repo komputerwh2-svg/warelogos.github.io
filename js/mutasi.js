@@ -719,58 +719,103 @@ function readFileAsync(file) {
     });
 }
 
-// Fungsi parser dan penyimpanan FDN ke Firebase Realtime Database (RTDB) - Mendukung Forced Tipe (Batch)
 async function parseAndSaveFdn(fileContent, forcedTipe = null) {
-    const lines = fileContent.split('\n');
+    const lines = fileContent.split(/\r?\n/);
     let dariGudangRaw = '', nomorDokumen = '', tanggal = '', tujuanRaw = '';
+    let dariPersediaan = '', pengemudi = '', kendaraan = '', keterangan = '';
     let items = [];
+
+    const singkatTujuan = (str) =>
+        String(str || '')
+            .replace(/[\r\n\x00-\x1F\x7F]/g, ' ')
+            .toUpperCase()
+            .replace(/\bSTOCK\s+POINT\b/g, 'SP')
+            .replace(/\bDEPO\b/g, 'DP')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+    const ambilNilaiKolomKiri = (line, label) => {
+        const idx = line.indexOf(label);
+        if (idx === -1) return '';
+        const colonIdx = line.indexOf(':', idx);
+        if (colonIdx === -1) return '';
+        let val = line.substring(colonIdx + 1).replace(/[\r\n\x00-\x1F\x7F]/g, '');
+        const rightStop = val.match(/\s{2,}(?:NOMOR\s+DOKUMEN|TANGGAL|TUJUAN|KENDARAAN|HALAMAN)\b/i);
+        if (rightStop && typeof rightStop.index === 'number') {
+            val = val.substring(0, rightStop.index);
+        }
+        return val.replace(/\s+/g, ' ').trim();
+    };
+
+    const ambilNilaiKolomKanan = (line, label) => {
+        const idx = line.lastIndexOf(label);
+        if (idx === -1) return '';
+        const colonIdx = line.indexOf(':', idx);
+        if (colonIdx === -1) return '';
+        return line.substring(colonIdx + 1).replace(/[\r\n\x00-\x1F\x7F]/g, ' ').replace(/\s+/g, ' ').trim();
+    };
 
     // 1. Parsing Header dan Baris Item secara presisi
     lines.forEach(line => {
         if (line.includes('DARI GUDANG')) {
-            const parts = line.split(':');
-            if (parts.length > 1) dariGudangRaw = parts[1].trim().split(/\s{2,}/)[0];
+            const val = ambilNilaiKolomKiri(line, 'DARI GUDANG');
+            if (val) dariGudangRaw = val;
         }
-        
+
+        if (line.includes('DARI PERSEDIAAN')) {
+            const val = ambilNilaiKolomKiri(line, 'DARI PERSEDIAAN');
+            if (val) dariPersediaan = val;
+        }
+
         if (line.includes('NOMOR DOKUMEN')) {
-            const lastIndex = line.lastIndexOf('NOMOR DOKUMEN');
-            const subStr = line.substring(lastIndex);
-            const parts = subStr.split(':');
-            if (parts.length > 1) {
-                nomorDokumen = parts[1].trim().split(/\s{2,}/)[0];
-            }
+            const val = ambilNilaiKolomKanan(line, 'NOMOR DOKUMEN');
+            if (val) nomorDokumen = val.split(/\s+/)[0];
         }
-        
+
         if (line.includes('TANGGAL')) {
             const match = line.match(/TANGGAL\s*:\s*([0-9\/]+)/);
             if (match) tanggal = match[1].trim();
         }
-        
+
+        // Ambil TUJUAN meskipun sebaris dengan TIPE TUJUAN
         if (line.includes('TUJUAN')) {
-            const lastIndex = line.lastIndexOf('TUJUAN');
-            const subStr = line.substring(lastIndex);
-            const parts = subStr.split(':');
-            if (parts.length > 1) {
-                tujuanRaw = parts[1].trim().split(/\s{2,}/)[0].toUpperCase();
-            }
+            const val = ambilNilaiKolomKanan(line, 'TUJUAN');
+            if (val) tujuanRaw = singkatTujuan(val);
         }
 
-        // Parsing baris produk tabel (Dibuat lebih fleksibel menangkap format kuantitas terpisah spasi/slash)
+        if (line.includes('KENDARAAN')) {
+            const val = ambilNilaiKolomKanan(line, 'KENDARAAN');
+            if (val) kendaraan = val.split(/\s+/)[0].toUpperCase();
+        }
+
+        if (line.includes('PENGEMUDI')) {
+            const val = ambilNilaiKolomKiri(line, 'PENGEMUDI');
+            if (val) pengemudi = val.toUpperCase();
+        }
+
+        if (line.includes('KETERANGAN')) {
+            const val = ambilNilaiKolomKiri(line, 'KETERANGAN');
+            if (val) keterangan = val;
+        }
+
+        // Parsing baris produk tabel
         const trimmed = line.trim();
-        // Gunakan regex yang lebih fleksibel untuk mendeteksi baris produk dengan kode berhuruf kecil/besar
         if (/^\d+\s+[a-zA-Z0-9\-_]+/.test(trimmed)) {
             const tokens = trimmed.split(/\s+/);
             if (tokens.length >= 2) {
-                const qtyTokenIndex = tokens.findIndex(t => /^\d+\/\d+\/\d+\/\d+\$/.test(t) || (t.includes('/') && t.split('/').length === 4));
-                
+                const qtyTokenIndex = tokens.findIndex(t => /^\d+\/\d+\/\d+\/\d+$/.test(t) || (t.includes('/') && t.split('/').length === 4));
+
                 if (qtyTokenIndex !== -1) {
-                    // --- PERBAIKAN UTAMA: PAKSA KODE MENJADI UPPERCASE SECARA MUTLAK ---
                     const kode = tokens[1].trim().toUpperCase();
+                    const namaProduk = qtyTokenIndex >= 2
+                        ? tokens.slice(2, qtyTokenIndex).join(' ').replace(/[\r\n\x00-\x1F\x7F]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase()
+                        : '-';
                     const qtyParts = tokens[qtyTokenIndex].split('/').map(Number);
-                    
+
                     if (kode) {
                         items.push({
                             kode: kode,
+                            nama_produk: namaProduk || '-',
                             qty_utama: qtyParts[0] || 0,
                             sub: {
                                 bal: qtyParts[1] || 0,
@@ -784,7 +829,7 @@ async function parseAndSaveFdn(fileContent, forcedTipe = null) {
         }
     });
 
-    console.log(`[Parser] Berhasil mendeteksi ${items.length} item produk dari file.`);
+    console.log(`Berhasil mendeteksi ${items.length} item produk dari file.`);
 
     if (!tanggal || !nomorDokumen || !tujuanRaw) {
         throw new Error("Format file FDN tidak valid atau header tidak lengkap.");
@@ -796,8 +841,11 @@ async function parseAndSaveFdn(fileContent, forcedTipe = null) {
         dariGudang = "WH-3";
     }
 
+    // Khusus KETERANGAN diberi tanda '-' jika kosong
+    const finalKeterangan = keterangan || '-';
+
     // 3. Format ID Tujuan
-    let formattedTujuan = tujuanRaw.replace('STOCK POINT', 'SP').replace(/[^a-zA-Z0-9]/g, '_').trim();
+    let formattedTujuan = tujuanRaw.replace(/[^a-zA-Z0-9]/g, '_').trim();
     formattedTujuan = formattedTujuan.replace(/_+/g, '_');
 
     const docNumberDigits = nomorDokumen.replace(/\D/g, '');
@@ -814,31 +862,960 @@ async function parseAndSaveFdn(fileContent, forcedTipe = null) {
         const tanggalRef = firebase.database().ref(`muat_fdn/${docIdTanggal}`);
         const datatujuanRef = tanggalRef.child('datatujuan');
         const existingSnapshot = await datatujuanRef.once('value');
-        
+
         tipeFdn = "UTAMA";
         if (existingSnapshot.exists() && Object.keys(existingSnapshot.val()).length > 0) {
             tipeFdn = "TAMBAHAN";
         }
     }
 
-    // 5. Simpan ke Realtime Database (RTDB) dengan menyertakan tipe FDN di dalam meta
+    // 5. Simpan ke Realtime Database (RTDB) dengan menyertakan tipe FDN dan 4 info tambahan di dalam meta
     const tujuanRef = firebase.database().ref(`muat_fdn/${docIdTanggal}/datatujuan/${docIdTujuan}`);
 
     await tujuanRef.set({
         meta: {
             dari_gudang: dariGudang,
+            dari_persediaan: dariPersediaan,
             nomor_dokumen: nomorDokumen,
             tanggal: tanggal,
             tujuan: tujuanRaw,
-            tipe: tipeFdn, // Menandai UTAMA atau TAMBAHAN secara konsisten dalam satu batch
+            pengemudi: pengemudi,
+            kendaraan: kendaraan,
+            keterangan: finalKeterangan,
+            tipe: tipeFdn,
             updated_at: new Date().toISOString()
         },
         data: items
     });
 
-    console.log(`[RTDB] Sukses menyimpan FDN (${tipeFdn}) dengan ID: ${docIdTujuan} beserta ${items.length} item.`);
+    console.log(`Sukses menyimpan FDN (${tipeFdn}) dengan ID: ${docIdTujuan} beserta ${items.length} item.`);
     return docIdTanggal;
 }
+
+
+// Modal Cetak Penyiapan
+function closeModalCetakPenyiapan() {
+    const modal = document.getElementById('modal-cetak-penyiapan');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+}
+
+function normalisasiTeksCetak(val) {
+    return String(val || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase();
+}
+
+function singkatTujuanCetak(val) {
+    return normalisasiTeksCetak(val)
+        .replace(/\bSTOCK\s+POINT\b/g, 'SP')
+        .replace(/\bDEPO\b/g, 'DP')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function isKeteranganKosong(ket) {
+    const clean = normalisasiTeksCetak(ket);
+    return clean === '' || clean === '-';
+}
+
+function normalisasiPengemudiCetak(pengemudi) {
+    const clean = normalisasiTeksCetak(pengemudi);
+    return (!clean || clean === '-') ? 'KOSONG' : clean;
+}
+
+function gabungkanItemPenyiapan(listItems) {
+    const mapItem = new Map();
+    (Array.isArray(listItems) ? listItems : []).forEach(item => {
+        if (!item) return;
+        const kode = normalisasiTeksCetak(item.kode);
+        if (!kode) return;
+
+        const namaProduk = normalisasiTeksCetak(item.nama_produk) || '-';
+        const q0 = Number(item.qty_utama || 0);
+        const bal = Number((item.sub && item.sub.bal) || 0);
+        const rtg = Number((item.sub && item.sub.rtg) || 0);
+        const pcs = Number((item.sub && item.sub.pcs) || 0);
+
+        if (!mapItem.has(kode)) {
+            mapItem.set(kode, {
+                kode,
+                nama_produk: namaProduk,
+                qty_utama: q0,
+                sub: { bal, rtg, pcs }
+            });
+        } else {
+            const existing = mapItem.get(kode);
+            existing.qty_utama += q0;
+            existing.sub.bal += bal;
+            existing.sub.rtg += rtg;
+            existing.sub.pcs += pcs;
+            if ((!existing.nama_produk || existing.nama_produk === '-') && namaProduk !== '-') {
+                existing.nama_produk = namaProduk;
+            }
+        }
+    });
+    return Array.from(mapItem.values());
+}
+
+async function cetakFormPenyiapanDariHeader() {
+    try {
+        const selectTgl = document.getElementById('input-tgl-muat');
+        const dateId = (selectTgl && selectTgl.value)
+            ? selectTgl.value
+            : (window.currentTanggalMuatId || '');
+
+        if (!dateId) {
+            if (typeof miuiAlert === 'function') {
+                miuiAlert('Pilih Tanggal Muat terlebih dahulu sebelum mencetak form penyiapan.');
+            } else {
+                alert('Pilih Tanggal Muat terlebih dahulu.');
+            }
+            return;
+        }
+
+        const snapshot = await firebase.database().ref(`muat_fdn/${dateId}/datatujuan`).once('value');
+        if (!snapshot.exists()) {
+            if (typeof miuiAlert === 'function') {
+                miuiAlert(`Tidak ada data FDN pada tanggal ${dateId}.`);
+            } else {
+                alert(`Tidak ada data FDN pada tanggal ${dateId}.`);
+            }
+            return;
+        }
+
+        const semuaTujuan = snapshot.val() || {};
+        const entries = Object.entries(semuaTujuan);
+        if (entries.length === 0) return;
+
+        const groups = new Map();
+
+        entries.forEach(([key, val]) => {
+            const meta = (val && val.meta) || {};
+            const items = Array.isArray(val && val.data) ? val.data : Object.values((val && val.data) || {});
+            const tujuan = singkatTujuanCetak(meta.tujuan || key);
+            const ketAsli = String(meta.keterangan || '-').replace(/\s+/g, ' ').trim();
+            const ketKosong = isKeteranganKosong(ketAsli);
+            const pengemudiTampil = normalisasiTeksCetak(meta.pengemudi) || '-';
+            const pengemudiKey = normalisasiPengemudiCetak(pengemudiTampil);
+            const noDok = String(meta.nomor_dokumen || '').trim();
+            const gudang = normalisasiTeksCetak(meta.dari_gudang || 'WH-2') || 'WH-2';
+
+            const groupKey = ketKosong
+                ? `GABUNG__${tujuan}__${pengemudiKey}`
+                : `PISAH_KET__${key}`;
+
+            if (!groups.has(groupKey)) {
+                groups.set(groupKey, {
+                    groupKey,
+                    tujuan,
+                    gudangList: [gudang],
+                    keterangan: ketKosong ? '-' : ketAsli,
+                    pengemudi: pengemudiTampil,
+                    isGabungan: ketKosong,
+                    noDokList: noDok ? [noDok] : [],
+                    metaSample: {
+                        ...meta,
+                        dari_gudang: gudang,
+                        tujuan,
+                        pengemudi: pengemudiTampil,
+                        keterangan: ketKosong ? '-' : ketAsli
+                    },
+                    rawItems: [...items]
+                });
+            } else {
+                const g = groups.get(groupKey);
+                if (noDok && !g.noDokList.includes(noDok)) {
+                    g.noDokList.push(noDok);
+                }
+                if (gudang && !g.gudangList.includes(gudang)) {
+                    g.gudangList.push(gudang);
+                }
+                g.rawItems.push(...items);
+            }
+        });
+
+        window._daftarCetakPenyiapan = Array.from(groups.values()).map((g, idx) => {
+            const gudangGabung = g.gudangList.join(' + ') || 'WH-2';
+            return {
+                ...g,
+                index: idx,
+                gudangTampil: gudangGabung,
+                metaSample: {
+                    ...g.metaSample,
+                    dari_gudang: gudangGabung
+                },
+                mergedItems: gabungkanItemPenyiapan(g.rawItems)
+            };
+        });
+
+        const modal = document.getElementById('modal-cetak-penyiapan');
+        const listEl = document.getElementById('cetak-penyiapan-list');
+        const subEl = document.getElementById('cetak-penyiapan-subtitle');
+
+        if (subEl) {
+            subEl.textContent = `Tanggal Muat: ${dateId} • Total Entri Cetak: ${window._daftarCetakPenyiapan.length}`;
+        }
+
+        if (listEl) {
+            listEl.innerHTML = window._daftarCetakPenyiapan.map((g, i) => {
+                const noDok5List = g.noDokList.map(d => d.replace(/\D/g, '').slice(-5) || d);
+                const noDokTampil = noDok5List.length > 0 ? noDok5List.join(' + ') : '-';
+                const jumlahItem = g.mergedItems.length;
+                const pengemudiStr = g.metaSample.pengemudi || '-';
+                const kendaraanStr = g.metaSample.kendaraan || '-';
+                const keteranganStr = g.metaSample.keterangan || '-';
+
+                const badges = [];
+                if (!isKeteranganKosong(keteranganStr)) {
+                    badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-300 rounded">KET: ${keteranganStr}</span>`);
+                } else if (g.noDokList.length > 1) {
+                    badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-300 rounded">GABUNG (${g.noDokList.length} FDN)</span>`);
+                } else {
+                    badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-300 rounded">SENDIRI</span>`);
+                }
+
+                return `
+                    <button type="button" onclick="eksekusiCetakGrupPenyiapan(${i})" class="w-full text-left p-2.5 rounded border border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 transition flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-bold text-slate-800">
+                                ${i + 1}. ${noDokTampil} - ${g.tujuan} (${g.gudangTampil})
+                            </div>
+                            <div class="text-[11px] text-slate-600 mt-0.5">
+                                ${jumlahItem} Item - Pengemudi: ${pengemudiStr} - Kendaraan: ${kendaraanStr} - Keterangan: ${keteranganStr}
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end gap-1 shrink-0">
+                            ${badges.join('')}
+                            <span class="text-[11px] font-bold text-blue-700">CETAK →</span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+    } catch (err) {
+        console.error('Gagal membuka modal cetak penyiapan:', err);
+        if (typeof miuiAlert === 'function') {
+            miuiAlert('Gagal memuat daftar cetak form penyiapan.');
+        } else {
+            alert('Gagal memuat daftar cetak form penyiapan.');
+        }
+    }
+}
+
+function eksekusiCetakGrupPenyiapan(index) {
+    const list = window._daftarCetakPenyiapan || [];
+    const grup = list[index];
+    if (!grup) return;
+
+    closeModalCetakPenyiapan();
+    cetakFormPenyiapan1Lembar(grup.metaSample, grup.mergedItems, grup.noDokList);
+}
+
+function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
+    const safeText = (val, fallback = '-') => {
+        const s = String(val ?? '').replace(/\s+/g, ' ').trim();
+        return s !== '' ? s : fallback;
+    };
+
+    const formatTujuanCetak = (val) => {
+        const s = safeText(val, '-').toUpperCase();
+        return s
+            .replace(/\bSP\b/g, 'STOCK POINT')
+            .replace(/\bDP\b/g, 'DEPO')
+            .replace(/\s+/g, ' ')
+            .trim();
+    };
+
+    const formatNomorDokumenCetak = (dokList, fallbackDok) => {
+        const arr = Array.isArray(dokList)
+            ? dokList.map(d => safeText(d, '')).filter(Boolean)
+            : [];
+
+        if (arr.length <= 1) {
+            return arr[0] || safeText(fallbackDok, '-');
+        }
+
+        const pertama = arr[0];
+        const lanjutan = arr.slice(1).map(d => {
+            const digits = d.replace(/\D/g, '');
+            return digits.length >= 5 ? digits.slice(-5) : d;
+        });
+
+        return `${pertama} + ${lanjutan.join(' + ')}`;
+    };
+
+    const listItems = Array.isArray(items) ? items : Object.values(items || {});
+
+    const totalQty = listItems.reduce((acc, item) => {
+        acc.utama += Number(item?.qty_utama || 0);
+        acc.bal += Number(item?.sub?.bal || 0);
+        acc.rtg += Number(item?.sub?.rtg || 0);
+        acc.pcs += Number(item?.sub?.pcs || 0);
+        return acc;
+    }, { utama: 0, bal: 0, rtg: 0, pcs: 0 });
+
+    const rowsHtml = listItems.map((item, idx) => {
+        const kode = safeText(item?.kode, '-').toUpperCase();
+        const namaProduk = safeText(item?.nama_produk, '-').toUpperCase();
+        const q0 = Number(item?.qty_utama || 0);
+        const q1 = Number(item?.sub?.bal || 0);
+        const q2 = Number(item?.sub?.rtg || 0);
+        const q3 = Number(item?.sub?.pcs || 0);
+        const jumlah = `${q0}/${q1}/${q2}/${q3}`;
+
+        return `
+            <tr>
+                <td class="col-no">${idx + 1}</td>
+                <td class="col-kode">${kode}</td>
+                <td class="col-jml">${jumlah}</td>
+                <td class="col-nama">${namaProduk}</td>
+                <td class="col-rak"></td>
+            </tr>
+        `;
+    }).join('');
+
+    const noDokTampil = formatNomorDokumenCetak(noDokList, meta?.nomor_dokumen);
+    const tujuanTampil = formatTujuanCetak(meta?.tujuan);
+    const totalMuatTampil = `${totalQty.utama}/${totalQty.bal}/${totalQty.rtg}/${totalQty.pcs}`;
+
+    const printHtml = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Form Penyiapan - ${tujuanTampil}</title>
+<style>
+  @page {
+    size: 215mm 330mm portrait;
+    margin: 6mm;
+  }
+  * {
+    box-sizing: border-box;
+    font-family: "Courier New", Courier, monospace;
+  }
+  html, body {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    color: #000;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .page-wrap {
+    width: 100%;
+  }
+  /* Header full 100% lebar kertas */
+  .top-header {
+    width: 100%;
+    margin-bottom: 4px;
+  }
+  .company-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-weight: bold;
+    font-size: 12px;
+    width: 100%;
+  }
+  .depo-line {
+    font-size: 11.5px;
+    margin-top: 1px;
+    margin-bottom: 2px;
+  }
+  .doc-title {
+    text-align: center;
+    font-weight: bold;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    margin: 2px 0 4px 0;
+    text-transform: uppercase;
+  }
+  .info-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+  .info-table td {
+    padding: 1px 2px;
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  .lbl {
+    width: 155px;
+    font-weight: bold;
+  }
+  .val-left {
+    width: 24%;
+    padding-right: 10px;
+  }
+  .val-right {
+    width: auto;
+  }
+
+  /* Tabel utama: header menyatu full kiri-kanan, isi mulai data pertama 60% kiri & 40% kanan */
+  .main-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  .main-table thead th {
+    border-top: 1px solid #000;
+    border-bottom: 1px solid #000;
+    font-weight: bold;
+    text-align: left;
+    padding: 2.5px 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .main-table tbody td {
+    padding: 1.5px 4px;
+    vertical-align: middle;
+  }
+  .main-table tbody tr:not(.total-row) td.col-no,
+  .main-table tbody tr:not(.total-row) td.col-kode,
+  .main-table tbody tr:not(.total-row) td.col-jml,
+  .main-table tbody tr:not(.total-row) td.col-nama {
+    border-bottom: 1px solid #d1d5db;
+    border-right: none;
+  }
+  .col-no {
+    width: 32px;
+    text-align: right;
+    padding-right: 6px !important;
+    font-size: 10.5px;
+  }
+  .col-kode {
+    width: 88px;
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: nowrap;
+    font-size: 10.5px;
+  }
+  .col-jml {
+    width: 82px;
+    text-align: left;
+    white-space: nowrap;
+    font-size: 10.5px;
+  }
+  .col-nama {
+    width: 26%;
+    max-width: 26%;
+    font-size: 8px;
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: nowrap;
+    padding-right: 6px !important;
+  }
+  /* Sisi kanan ~40% kosong tanpa garis mulai data pertama */
+  .col-rak {
+    width: 40%;
+    text-align: center;
+    border: none !important;
+    background: transparent;
+  }
+  th.col-rak {
+    border-top: 1px solid #000 !important;
+    border-bottom: 1px solid #000 !important;
+    padding-left: 10px !important;
+    font-size: 11px;
+  }
+  td.col-rak {
+    border: none !important;
+  }
+  .total-row td.col-total-label,
+  .total-row td.col-jml {
+    border-top: 1px solid #9ca3af;
+    border-bottom: 1px solid #9ca3af;
+    font-weight: bold;
+    padding: 2.5px 4px;
+    font-size: 11px;
+  }
+  .total-row td.col-nama,
+  .total-row td.col-rak {
+    border: none !important;
+  }
+</style>
+</head>
+<body>
+  <div class="page-wrap">
+    <div class="top-header">
+      <div class="company-top">
+        <span>PT. ULAM TIBA HALIM</span>
+        <span>FORM PENYIAPAN BARANG</span>
+      </div>
+      <div class="depo-line">NAMA DEPO&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: Head Office</div>
+      <div class="doc-title">SURAT JALAN</div>
+
+      <table class="info-table">
+        <tr>
+          <td class="lbl">DARI GUDANG</td>
+          <td class="val-left">: ${safeText(meta?.dari_gudang, '-')}</td>
+          <td class="lbl">NOMOR DOKUMEN</td>
+          <td class="val-right">: ${noDokTampil}</td>
+        </tr>
+        <tr>
+          <td class="lbl">DARI PERSEDIAAN</td>
+          <td class="val-left">: ${safeText(meta?.dari_persediaan, '-')}</td>
+          <td class="lbl">TANGGAL</td>
+          <td class="val-right">: ${safeText(meta?.tanggal, '-')}</td>
+        </tr>
+        <tr>
+          <td class="lbl">PENGEMUDI</td>
+          <td class="val-left">: ${safeText(meta?.pengemudi, '-')}</td>
+          <td class="lbl">TUJUAN</td>
+          <td class="val-right">: ${tujuanTampil}</td>
+        </tr>
+        <tr>
+          <td class="lbl">KETERANGAN</td>
+          <td class="val-left">: ${safeText(meta?.keterangan, '-')}</td>
+          <td class="lbl">KENDARAAN</td>
+          <td class="val-right">: ${safeText(meta?.kendaraan, '-')}</td>
+        </tr>
+      </table>
+    </div>
+
+    <table class="main-table">
+      <thead>
+        <tr>
+          <th class="col-no">NO</th>
+          <th class="col-kode">KODE</th>
+          <th class="col-jml">JUMLAH</th>
+          <th class="col-nama">NAMA PRODUK</th>
+          <th class="col-rak">LOKASI RAK PENYIAPAN</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+        <tr class="total-row">
+          <td colspan="2" class="col-total-label">TOTAL MUAT</td>
+          <td class="col-jml">${totalMuatTampil}</td>
+          <td class="col-nama"></td>
+          <td class="col-rak"></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    (function() {
+      let sudahTutup = false;
+      function tutupJendela() {
+        if (sudahTutup) return;
+        sudahTutup = true;
+        setTimeout(function() {
+          try { window.close(); } catch (e) {}
+        }, 120);
+      }
+
+      window.addEventListener('afterprint', tutupJendela);
+
+      window.addEventListener('load', function() {
+        setTimeout(function() {
+          try {
+            window.focus();
+            window.print();
+          } catch (e) {
+            tutupJendela();
+          }
+          setTimeout(tutupJendela, 1500);
+        }, 150);
+      });
+    })();
+  </script>
+</body>
+</html>`;
+
+    const printWin = window.open('', '_blank', 'width=950,height=1200');
+    if (printWin) {
+        printWin.document.open();
+        printWin.document.write(printHtml);
+        printWin.document.close();
+    } else {
+        window.print();
+    }
+}
+
+function buildSingleSheetHtml(meta = {}, items = [], noDokList = [], hasNextSheet = false) {
+    const safeText = (val, fallback = '-') => {
+        const s = String(val ?? '').replace(/\s+/g, ' ').trim();
+        return s !== '' ? s : fallback;
+    };
+
+    const formatTujuanCetak = (val) => {
+        const s = safeText(val, '-').toUpperCase();
+        return s
+            .replace(/\bSP\b/g, 'STOCK POINT')
+            .replace(/\bDP\b/g, 'DEPO')
+            .replace(/\s+/g, ' ')
+            .trim();
+    };
+
+    const formatNomorDokumenCetak = (dokList, fallbackDok) => {
+        const arr = Array.isArray(dokList)
+            ? dokList.map(d => safeText(d, '')).filter(Boolean)
+            : [];
+
+        if (arr.length <= 1) {
+            return arr[0] || safeText(fallbackDok, '-');
+        }
+
+        const pertama = arr[0];
+        const lanjutan = arr.slice(1).map(d => {
+            const digits = d.replace(/\D/g, '');
+            return digits.length >= 5 ? digits.slice(-5) : d;
+        });
+
+        return `${pertama} + ${lanjutan.join(' + ')}`;
+    };
+
+    const listItems = Array.isArray(items) ? items : Object.values(items || {});
+
+    // Perkiraan kasar kapasitas baris per lembar F4 portrait (sekitar 36 baris)
+    const perkiraanTotalHal = Math.max(1, Math.ceil(listItems.length / 36));
+
+    const totalQty = listItems.reduce((acc, item) => {
+        acc.utama += Number(item?.qty_utama || 0);
+        acc.bal += Number(item?.sub?.bal || 0);
+        acc.rtg += Number(item?.sub?.rtg || 0);
+        acc.pcs += Number(item?.sub?.pcs || 0);
+        return acc;
+    }, { utama: 0, bal: 0, rtg: 0, pcs: 0 });
+
+    const rowsHtml = listItems.map((item, idx) => {
+        const kode = safeText(item?.kode, '-').toUpperCase();
+        const namaProduk = safeText(item?.nama_produk, '-').toUpperCase();
+        const q0 = Number(item?.qty_utama || 0);
+        const q1 = Number(item?.sub?.bal || 0);
+        const q2 = Number(item?.sub?.rtg || 0);
+        const q3 = Number(item?.sub?.pcs || 0);
+        const jumlah = `${q0}/${q1}/${q2}/${q3}`;
+
+        return `
+            <tr>
+                <td class="col-no">${idx + 1}</td>
+                <td class="col-kode">${kode}</td>
+                <td class="col-jml">${jumlah}</td>
+                <td class="col-nama">${namaProduk}</td>
+                <td class="col-rak"></td>
+            </tr>
+        `;
+    }).join('');
+
+    const noDokTampil = formatNomorDokumenCetak(noDokList, meta?.nomor_dokumen);
+    const tujuanTampil = formatTujuanCetak(meta?.tujuan);
+    const totalMuatTampil = `${totalQty.utama}/${totalQty.bal}/${totalQty.rtg}/${totalQty.pcs}`;
+    const breakStyle = hasNextSheet ? 'page-break-after: always; break-after: page;' : '';
+
+    const footerHtml = perkiraanTotalHal > 1
+        ? `<div class="sheet-footer">1 dari ${perkiraanTotalHal}</div>`
+        : '';
+
+    return `
+  <div class="page-wrap group-block" style="${breakStyle}">
+    <div class="top-header">
+      <div class="company-top">
+        <span>PT. ULAM TIBA HALIM</span>
+        <span>FORM PENYIAPAN BARANG</span>
+      </div>
+      <div class="depo-line">NAMA DEPO&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: Head Office</div>
+      <div class="doc-title">SURAT JALAN</div>
+
+      <table class="info-table">
+        <tr>
+          <td class="lbl">DARI GUDANG</td>
+          <td class="val-left">: ${safeText(meta?.dari_gudang, '-')}</td>
+          <td class="lbl">NOMOR DOKUMEN</td>
+          <td class="val-right">: ${noDokTampil}</td>
+        </tr>
+        <tr>
+          <td class="lbl">DARI PERSEDIAAN</td>
+          <td class="val-left">: ${safeText(meta?.dari_persediaan, '-')}</td>
+          <td class="lbl">TANGGAL</td>
+          <td class="val-right">: ${safeText(meta?.tanggal, '-')}</td>
+        </tr>
+        <tr>
+          <td class="lbl">PENGEMUDI</td>
+          <td class="val-left">: ${safeText(meta?.pengemudi, '-')}</td>
+          <td class="lbl">TUJUAN</td>
+          <td class="val-right">: ${tujuanTampil}</td>
+        </tr>
+        <tr>
+          <td class="lbl">KETERANGAN</td>
+          <td class="val-left">: ${safeText(meta?.keterangan, '-')}</td>
+          <td class="lbl">KENDARAAN</td>
+          <td class="val-right">: ${safeText(meta?.kendaraan, '-')}</td>
+        </tr>
+      </table>
+    </div>
+
+    <table class="main-table">
+      <thead>
+        <tr>
+          <th class="col-no">NO</th>
+          <th class="col-kode">KODE</th>
+          <th class="col-jml">JUMLAH</th>
+          <th class="col-nama">NAMA PRODUK</th>
+          <th class="col-rak">LOKASI RAK PENYIAPAN</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+        <tr class="total-row">
+          <td colspan="2" class="col-total-label">TOTAL MUAT</td>
+          <td class="col-jml">${totalMuatTampil}</td>
+          <td class="col-nama"></td>
+          <td class="col-rak"></td>
+        </tr>
+      </tbody>
+    </table>
+    ${footerHtml}
+  </div>
+    `;
+}
+
+function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
+    const printHtml = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>${docTitle}</title>
+<style>
+  @page {
+    size: 215mm 330mm portrait;
+    margin: 6mm;
+  }
+  * {
+    box-sizing: border-box;
+    font-family: "Courier New", Courier, monospace;
+  }
+  html, body {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    color: #000;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .page-wrap {
+    width: 100%;
+  }
+  .top-header {
+    width: 100%;
+    margin-bottom: 4px;
+    break-inside: avoid;
+  }
+  .company-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-weight: bold;
+    font-size: 12px;
+    width: 100%;
+  }
+  .depo-line {
+    font-size: 11.5px;
+    margin-top: 1px;
+    margin-bottom: 2px;
+  }
+  .doc-title {
+    text-align: center;
+    font-weight: bold;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    margin: 2px 0 4px 0;
+    text-transform: uppercase;
+  }
+  .info-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+  .info-table td {
+    padding: 1px 2px;
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  .lbl {
+    width: 155px;
+    font-weight: bold;
+  }
+  .val-left {
+    width: 24%;
+    padding-right: 10px;
+  }
+  .val-right {
+    width: auto;
+  }
+  .main-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  .main-table thead th {
+    border-top: 1px solid #000;
+    border-bottom: 1px solid #000;
+    font-weight: bold;
+    text-align: left;
+    padding: 2.5px 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .main-table tr {
+    break-inside: avoid;
+  }
+  .main-table tbody td {
+    padding: 1.5px 4px;
+    vertical-align: middle;
+  }
+  .main-table tbody tr:not(.total-row) td.col-no,
+  .main-table tbody tr:not(.total-row) td.col-kode,
+  .main-table tbody tr:not(.total-row) td.col-jml,
+  .main-table tbody tr:not(.total-row) td.col-nama {
+    border-bottom: 1px solid #d1d5db;
+    border-right: none;
+  }
+  .col-no {
+    width: 32px;
+    text-align: right;
+    padding-right: 6px !important;
+    font-size: 10.5px;
+  }
+  .col-kode {
+    width: 88px;
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: nowrap;
+    font-size: 10.5px;
+  }
+  .col-jml {
+    width: 82px;
+    text-align: left;
+    white-space: nowrap;
+    font-size: 10.5px;
+  }
+  .col-nama {
+    width: 26%;
+    max-width: 26%;
+    font-size: 8px;
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: nowrap;
+    padding-right: 6px !important;
+  }
+  .col-rak {
+    width: 40%;
+    border: none !important;
+    background: transparent;
+  }
+  th.col-rak {
+    border-top: 1px solid #000 !important;
+    border-bottom: 1px solid #000 !important;
+    padding-left: 10px !important;
+    font-size: 11px;
+  }
+  td.col-rak {
+    border: none !important;
+  }
+  .total-row td.col-total-label,
+  .total-row td.col-jml {
+    border-top: 1px solid #9ca3af;
+    border-bottom: 1px solid #9ca3af;
+    font-weight: bold;
+    padding: 2.5px 4px;
+    font-size: 11px;
+  }
+  .total-row td.col-nama,
+  .total-row td.col-rak {
+    border: none !important;
+  }
+  .sheet-footer {
+    margin-top: 8px;
+    text-align: center;
+    font-size: 10px;
+    break-inside: avoid;
+  }
+</style>
+</head>
+<body>
+  ${bodySheetsHtml}
+  <script>
+    (function() {
+      let sudahTutup = false;
+      function tutupJendela() {
+        if (sudahTutup) return;
+        sudahTutup = true;
+        setTimeout(function() {
+          try { window.close(); } catch (e) {}
+        }, 120);
+      }
+
+      window.addEventListener('afterprint', tutupJendela);
+
+      window.addEventListener('load', function() {
+        setTimeout(function() {
+          try {
+            window.focus();
+            window.print();
+          } catch (e) {
+            tutupJendela();
+          }
+          setTimeout(tutupJendela, 1500);
+        }, 150);
+      });
+    })();
+  </script>
+</body>
+</html>`;
+
+    const printWin = window.open('', '_blank', 'width=950,height=1200');
+    if (printWin) {
+        printWin.document.open();
+        printWin.document.write(printHtml);
+        printWin.document.close();
+    } else {
+        window.print();
+    }
+}
+
+function cetakSemuaGrupPenyiapan() {
+    const daftar = Array.isArray(window._daftarCetakPenyiapan) ? window._daftarCetakPenyiapan : [];
+    if (daftar.length === 0) {
+        if (typeof miuiAlert === 'function') {
+            miuiAlert('Tidak ada daftar form penyiapan yang siap dicetak.');
+        } else {
+            alert('Tidak ada daftar form penyiapan yang siap dicetak.');
+        }
+        return;
+    }
+
+    if (typeof closeModalCetakPenyiapan === 'function') {
+        closeModalCetakPenyiapan();
+    }
+
+    const semuaSheetsHtml = daftar
+        .map((grup, idx) => buildSingleSheetHtml(grup.metaSample, grup.mergedItems, grup.noDokList, idx < daftar.length - 1))
+        .join('');
+
+    bukaJendelaCetakHtml(`Form Penyiapan Semua (${daftar.length} Grup)`, semuaSheetsHtml);
+}
+
+window.cetakSemuaGrupPenyiapan = cetakSemuaGrupPenyiapan;
+
+
 
 // Fungsi untuk mengambil data dari RTDB node datatujuan dan menampilkannya ke #fdn-preview-text (Dengan dukungan Badge Tambahan)
 async function renderDaftarFdnToPreview(dateId) {
