@@ -1176,6 +1176,79 @@ function renderUlangDaftarCetakPenyiapan() {
     perbaruiTombolGabungPenyiapan();
 }
 
+function ambilRefMasterTujuan() {
+    if (typeof firebase === 'undefined') return null;
+
+    if (window.bankDataDb && typeof window.bankDataDb.ref === 'function') {
+        return window.bankDataDb.ref('master_tujuan');
+    }
+
+    if (typeof firebase.app === 'function') {
+        try {
+            const bankApp = firebase.app('bankData');
+            if (bankApp && typeof bankApp.database === 'function') {
+                return bankApp.database().ref('master_tujuan');
+            }
+        } catch (e) {}
+    }
+
+    if (typeof firebase.database === 'function') {
+        try {
+            return firebase.database('https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app').ref('master_tujuan');
+        } catch (e) {
+            return firebase.database().ref('master_tujuan');
+        }
+    }
+
+    return null;
+}
+
+async function muatMasterTujuanUntukCetak(forceRefresh = false) {
+    if (!forceRefresh && window._cacheMasterTujuan && Object.keys(window._mapKodeMasterTujuan || {}).length > 0) {
+        return window._mapKodeMasterTujuan;
+    }
+
+    const mapKode = {};
+    try {
+        const refMaster = ambilRefMasterTujuan();
+        if (refMaster) {
+            const snap = await refMaster.once('value');
+            if (snap.exists()) {
+                const raw = snap.val() || {};
+                window._cacheMasterTujuan = raw;
+
+                Object.entries(raw).forEach(([key, item]) => {
+                    if (!item || typeof item !== 'object') return;
+                    const kodeTujuan = String(
+                        item.KODE_TUJUAN || item.kode_tujuan || item.KODE || item.kode || ''
+                    ).trim().toUpperCase();
+                    if (!kodeTujuan) return;
+
+                    const kandidatNama = [
+                        item.TUJUAN,
+                        item.tujuan,
+                        item.NAMA_TUJUAN,
+                        item.nama_tujuan,
+                        item.INISIAL,
+                        item.inisial,
+                        key
+                    ];
+
+                    kandidatNama.forEach(nama => {
+                        const norm = normalisasiNamaTujuanMaster(nama);
+                        if (norm) mapKode[norm] = kodeTujuan;
+                    });
+                });
+            }
+        }
+    } catch (err) {
+        console.warn('Gagal memuat master_tujuan untuk kode surat jalan:', err);
+    }
+
+    window._mapKodeMasterTujuan = mapKode;
+    return mapKode;
+}
+
 async function cetakFormPenyiapanDariHeader() {
     try {
         const selectTgl = document.getElementById('input-tgl-muat');
@@ -1266,6 +1339,8 @@ async function cetakFormPenyiapanDariHeader() {
             subEl.textContent = `Tanggal Muat: ${dateId} • Total Entri Cetak: ${window._daftarCetakPenyiapan.length}`;
         }
 
+        await muatMasterTujuanUntukCetak();
+
         renderUlangDaftarCetakPenyiapan();
 
         const modal = document.getElementById('modal-cetak-penyiapan');
@@ -1279,11 +1354,12 @@ async function cetakFormPenyiapanDariHeader() {
     }
 }
 
-function eksekusiCetakGrupPenyiapan(index) {
+async function eksekusiCetakGrupPenyiapan(index) {
     const list = window._daftarCetakPenyiapan || [];
     const grup = list[index];
     if (!grup) return;
 
+    await muatMasterTujuanUntukCetak();
     closeModalCetakPenyiapan();
     cetakFormPenyiapan1Lembar(grup.metaSample, grup.mergedItems, grup.noDokList);
 }
@@ -1302,6 +1378,81 @@ function eksekusiCetakGrupPenyiapan(index) {
     closeModalCetakPenyiapan();
     cetakFormPenyiapan1Lembar(grup.metaSample, grup.mergedItems, grup.noDokList);
 }
+
+
+window._cacheMasterTujuan = window._cacheMasterTujuan || null;
+window._mapKodeMasterTujuan = window._mapKodeMasterTujuan || {};
+
+function normalisasiNamaTujuanMaster(val) {
+    return String(val || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase()
+        .replace(/\bSP\b/g, 'STOCK POINT')
+        .replace(/\bDP\b/g, 'DEPO')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+async function muatMasterTujuanUntukCetak(forceRefresh = false) {
+    if (!forceRefresh && window._cacheMasterTujuan && Object.keys(window._mapKodeMasterTujuan).length > 0) {
+        return window._mapKodeMasterTujuan;
+    }
+
+    const mapKode = {};
+    try {
+        if (typeof firebase !== 'undefined' && firebase.database) {
+            const snap = await firebase.database().ref('master_tujuan').once('value');
+            if (snap.exists()) {
+                const raw = snap.val() || {};
+                window._cacheMasterTujuan = raw;
+
+                Object.entries(raw).forEach(([key, item]) => {
+                    if (!item || typeof item !== 'object') return;
+                    const kodeTujuan = String(
+                        item.KODE_TUJUAN || item.kode_tujuan || item.KODE || item.kode || ''
+                    ).trim().toUpperCase();
+                    if (!kodeTujuan) return;
+
+                    const kandidatNama = [
+                        item.TUJUAN,
+                        item.tujuan,
+                        item.NAMA_TUJUAN,
+                        item.nama_tujuan,
+                        item.INISIAL,
+                        item.inisial,
+                        key
+                    ];
+
+                    kandidatNama.forEach(nama => {
+                        const norm = normalisasiNamaTujuanMaster(nama);
+                        if (norm) mapKode[norm] = kodeTujuan;
+                    });
+                });
+            }
+        }
+    } catch (err) {
+        console.warn('Gagal memuat master_tujuan untuk kode surat jalan:', err);
+    }
+
+    window._mapKodeMasterTujuan = mapKode;
+    return mapKode;
+}
+
+function cariKodeMasterTujuan(tujuanNama) {
+    const key = normalisasiNamaTujuanMaster(tujuanNama);
+    if (!key || key === '-') return '';
+    const mapKode = window._mapKodeMasterTujuan || {};
+    if (mapKode[key]) return mapKode[key];
+
+    const entryCocok = Object.entries(mapKode).find(([namaMaster]) =>
+        namaMaster.includes(key) || key.includes(namaMaster)
+    );
+    return entryCocok ? entryCocok[1] : '';
+}
+
+window.muatMasterTujuanUntukCetak = muatMasterTujuanUntukCetak;
+window.cariKodeMasterTujuan = cariKodeMasterTujuan;
 
 function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
     const safeText = (val, fallback = '-') => {
@@ -1368,6 +1519,10 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
 
     const noDokTampil = formatNomorDokumenCetak(noDokList, meta?.nomor_dokumen);
     const tujuanTampil = formatTujuanCetak(meta?.tujuan);
+    const kodeTujuanMaster = cariKodeMasterTujuan(tujuanTampil);
+    const kodeTujuanBesarHtml = kodeTujuanMaster
+        ? `<div class="kode-tujuan-besar">${kodeTujuanMaster}</div>`
+        : '';
     const totalMuatTampil = `${totalQty.utama}/${totalQty.bal}/${totalQty.rtg}/${totalQty.pcs}`;
 
     const printHtml = `<!DOCTYPE html>
@@ -1395,7 +1550,6 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
   .page-wrap {
     width: 100%;
   }
-  /* Header full 100% lebar kertas */
   .top-header {
     width: 100%;
     margin-bottom: 4px;
@@ -1403,23 +1557,29 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
   .company-top {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     font-weight: bold;
     font-size: 12px;
     width: 100%;
+    min-height: 26px;
+  }
+  .company-name,
+  .form-label {
+    white-space: nowrap;
   }
   .depo-line {
     font-size: 11.5px;
     margin-top: 1px;
     margin-bottom: 2px;
   }
-  .doc-title {
-    text-align: center;
+  .kode-tujuan-besar {
     font-weight: bold;
-    font-size: 12px;
-    letter-spacing: 0.5px;
-    margin: 2px 0 4px 0;
+    font-size: 30px;
+    line-height: 1;
+    letter-spacing: 2px;
+    text-align: center;
     text-transform: uppercase;
+    padding: 0 12px;
   }
   .info-table {
     width: 100%;
@@ -1444,7 +1604,7 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
     width: auto;
   }
 
-  /* Tabel utama: header menyatu full kiri-kanan, isi mulai data pertama 60% kiri & 40% kanan */
+  /* Tabel utama: 50% kiri dan 50% kanan */
   .main-table {
     width: 100%;
     table-layout: fixed;
@@ -1456,12 +1616,12 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
     border-bottom: 1px solid #000;
     font-weight: bold;
     text-align: left;
-    padding: 2.5px 4px;
+    padding: 2.5px 2px;
     font-size: 11px;
     white-space: nowrap;
   }
   .main-table tbody td {
-    padding: 1.5px 4px;
+    padding: 1.5px 2px;
     vertical-align: middle;
   }
   .main-table tbody tr:not(.total-row) td.col-no,
@@ -1472,38 +1632,37 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
     border-right: none;
   }
   .col-no {
-    width: 32px;
-    text-align: left;
-    padding-right: 6px !important;
+    width: 24px;
+    text-align: right;
+    padding-right: 4px !important;
     font-size: 10.5px;
   }
   .col-kode {
-    width: 88px;
+    width: 74px;
     overflow: hidden;
     text-overflow: clip;
     white-space: nowrap;
     font-size: 10.5px;
   }
   .col-jml {
-    width: 82px;
+    width: 64px;
     text-align: left;
     white-space: nowrap;
     font-size: 10.5px;
+    padding-right: 2px !important;
   }
   .col-nama {
-    width: 26%;
-    max-width: 26%;
+    width: auto;
     font-size: 8px;
     line-height: 1.15;
     overflow: hidden;
     text-overflow: clip;
     white-space: nowrap;
-    padding-right: 6px !important;
+    padding-left: 2px !important;
+    padding-right: 8px !important;
   }
-  /* Sisi kanan ~40% kosong tanpa garis mulai data pertama */
   .col-rak {
-    width: 40%;
-    text-align: center;
+    width: 50%;
     border: none !important;
     background: transparent;
   }
@@ -1521,7 +1680,7 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
     border-top: 1px solid #9ca3af;
     border-bottom: 1px solid #9ca3af;
     font-weight: bold;
-    padding: 2.5px 4px;
+    padding: 2.5px 2px;
     font-size: 11px;
   }
   .total-row td.col-nama,
@@ -1534,11 +1693,11 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
   <div class="page-wrap">
     <div class="top-header">
       <div class="company-top">
-        <span>PT. ULAM TIBA HALIM</span>
-        <span>FORM PENYIAPAN BARANG</span>
+        <span class="company-name">PT. ULAM TIBA HALIM</span>
+        ${kodeTujuanBesarHtml}
+        <span class="form-label">FORM PENYIAPAN BARANG</span>
       </div>
-      <div class="depo-line">NAMA DEPO&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: Head Office</div>
-      <div class="doc-title">SURAT JALAN</div>
+      <div class="depo-line"></div>
 
       <table class="info-table">
         <tr>
@@ -1629,6 +1788,8 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
     }
 }
 
+window.cetakFormPenyiapan1Lembar = cetakFormPenyiapan1Lembar;
+
 function buildSingleSheetHtml(meta = {}, items = [], noDokList = [], hasNextSheet = false) {
     const safeText = (val, fallback = '-') => {
         const s = String(val ?? '').replace(/\s+/g, ' ').trim();
@@ -1663,7 +1824,7 @@ function buildSingleSheetHtml(meta = {}, items = [], noDokList = [], hasNextShee
     };
 
     const listItems = Array.isArray(items) ? items : Object.values(items || {});
-    const perkiraanTotalHal = Math.max(1, Math.ceil(listItems.length / 36));
+    const perkiraanTotalHal = Math.max(1, Math.ceil(listItems.length / 48));
 
     const totalQty = listItems.reduce((acc, item) => {
         acc.utama += Number(item?.qty_utama || 0);
@@ -1695,6 +1856,13 @@ function buildSingleSheetHtml(meta = {}, items = [], noDokList = [], hasNextShee
 
     const noDokTampil = formatNomorDokumenCetak(noDokList, meta?.nomor_dokumen);
     const tujuanTampil = formatTujuanCetak(meta?.tujuan);
+    const kodeTujuanMaster = typeof cariKodeMasterTujuan === 'function'
+        ? cariKodeMasterTujuan(tujuanTampil)
+        : '';
+    const kodeTujuanBesarHtml = kodeTujuanMaster
+        ? `<span class="kode-tujuan-besar">${kodeTujuanMaster}</span>`
+        : '';
+
     const totalMuatTampil = `${totalQty.utama}/${totalQty.bal}/${totalQty.rtg}/${totalQty.pcs}`;
     const breakStyle = hasNextSheet ? 'page-break-after: always; break-after: page;' : '';
 
@@ -1706,11 +1874,11 @@ function buildSingleSheetHtml(meta = {}, items = [], noDokList = [], hasNextShee
   <div class="page-wrap group-block" style="${breakStyle}">
     <div class="top-header">
       <div class="company-top">
-        <span>PT. ULAM TIBA HALIM</span>
-        <span>FORM PENYIAPAN</span>
+        <span class="company-name">PT. ULAM TIBA HALIM</span>
+        ${kodeTujuanBesarHtml}
+        <span class="form-label">FORM PENYIAPAN BARANG</span>
       </div>
       <div class="depo-line">NAMA DEPO&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: Head Office</div>
-      <div class="doc-title">FORM PENYIAPAN BARANG</div>
 
       <table class="info-table">
         <tr>
@@ -1781,6 +1949,7 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
     font-family: "Courier New", Courier, monospace;
   }
   html, body {
+    display: block;
     width: 100%;
     margin: 0;
     padding: 0;
@@ -1788,8 +1957,14 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
     font-size: 11px;
     line-height: 1.2;
   }
-  .page-wrap {
+  .page-wrap,
+  .group-block {
+    display: block;
     width: 100%;
+  }
+  .group-block:not(:first-child) {
+    page-break-before: always;
+    break-before: page;
   }
   .top-header {
     width: 100%;
@@ -1799,23 +1974,29 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
   .company-top {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     font-weight: bold;
     font-size: 12px;
     width: 100%;
+    min-height: 26px;
+  }
+  .company-name,
+  .form-label {
+    white-space: nowrap;
+  }
+  .kode-tujuan-besar {
+    font-weight: bold;
+    font-size: 25px;
+    line-height: 1;
+    letter-spacing: 2px;
+    text-align: center;
+    text-transform: uppercase;
+    padding: 0 12px;
   }
   .depo-line {
     font-size: 11.5px;
     margin-top: 1px;
     margin-bottom: 2px;
-  }
-  .doc-title {
-    text-align: center;
-    font-weight: bold;
-    font-size: 12px;
-    letter-spacing: 0.5px;
-    margin: 2px 0 4px 0;
-    text-transform: uppercase;
   }
   .info-table {
     width: 100%;
@@ -1870,24 +2051,24 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
   }
   /* Kiri 50% (NO + KODE + JUMLAH + NAMA PRODUK) dan Kanan 50% (LOKASI RAK PENYIAPAN) */
   .col-no {
-    width: 26px;
+    width: 24px;
     text-align: right;
     padding-right: 4px !important;
     font-size: 10.5px;
   }
   .col-kode {
-    width: 76px;
+    width: 74px;
     overflow: hidden;
     text-overflow: clip;
     white-space: nowrap;
     font-size: 10.5px;
   }
   .col-jml {
-    width: 68px;
+    width: 64px;
     text-align: left;
     white-space: nowrap;
     font-size: 10.5px;
-    padding-right: 4px !important;
+    padding-right: 2px !important;
   }
   .col-nama {
     width: auto;
@@ -1974,7 +2155,7 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
     }
 }
 
-function cetakSemuaGrupPenyiapan() {
+async function cetakSemuaGrupPenyiapan() {
     const daftar = Array.isArray(window._daftarCetakPenyiapan) ? window._daftarCetakPenyiapan : [];
     if (daftar.length === 0) {
         if (typeof miuiAlert === 'function') {
@@ -1984,6 +2165,8 @@ function cetakSemuaGrupPenyiapan() {
         }
         return;
     }
+
+    await muatMasterTujuanUntukCetak();
 
     if (typeof closeModalCetakPenyiapan === 'function') {
         closeModalCetakPenyiapan();
