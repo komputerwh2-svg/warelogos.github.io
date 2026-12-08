@@ -1574,12 +1574,13 @@ function cetakFormPenyiapan1Lembar(meta = {}, items = [], noDokList = []) {
   }
   .kode-tujuan-besar {
     font-weight: bold;
-    font-size: 30px;
+    font-size: 25px;
     line-height: 1;
     letter-spacing: 2px;
     text-align: center;
     text-transform: uppercase;
-    padding: 0 12px;
+    padding: 0 12px 2px 12px;
+    border-bottom: 2px solid #000;
   }
   .info-table {
     width: 100%;
@@ -1991,7 +1992,8 @@ function bukaJendelaCetakHtml(docTitle, bodySheetsHtml) {
     letter-spacing: 2px;
     text-align: center;
     text-transform: uppercase;
-    padding: 0 12px;
+    padding: 0 12px 2px 12px;
+    border-bottom: 2px solid #000;
   }
   .depo-line {
     font-size: 11.5px;
