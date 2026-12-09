@@ -336,6 +336,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const IDB_STORE = "master_stok";
 
   let idbPromise = null;
+  let isUploadingWH3 = false;
 
   function bukaIDB() {
     if (idbPromise) return idbPromise;
@@ -403,7 +404,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function hitungRecord(data) {
     if (!data) return 0;
-    if (Array.isArray(data)) return data.length;
+    if (Array.isArray(data)) return data.filter((x) => x !== null && x !== undefined).length;
     if (typeof data === "object") return Object.keys(data).length;
     return 0;
   }
@@ -462,19 +463,43 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function ekstrakQtyCek(item) {
+    if (!item || typeof item !== "object") return null;
+    const bec = parseAngka(item.beceran ?? item.qtyBeceranPkt);
+    const uth = parseAngka(item.utuhan ?? item.utuhanPkt);
+    const tot = parseAngka(item.total ?? item.TOTAL ?? item.qty_fisik ?? item.qtyFisik ?? item.qty);
+
+    if (tot !== null) return tot;
+    if (uth !== null || bec !== null) return (uth ?? 0) + (bec ?? 0);
+    return null;
+  }
+
+  function gabungDaftarRakUnik(rakAwal, rakTambahan) {
+    const kumpulan = new Set();
+    [rakAwal, rakTambahan].forEach((sumber) => {
+      if (!sumber) return;
+      String(sumber)
+        .split(/\s*(?:\+|,)\s*/)
+        .map((r) => r.trim().toUpperCase())
+        .filter((r) => r && r !== "-")
+        .forEach((r) => kumpulan.add(r));
+    });
+    return Array.from(kumpulan).join(" + ");
+  }
+
   /**
    * Gabungkan item hasil cek fisik ke struktur master stok (array atau map objek)
-   * dan kembalikan { masterTerupdate, patchMap } yang selaras dengan RTDB.
+   * dan kembalikan { masterTerupdate, patchMap } yang selaras dengan path RTDB.
    */
   function gabungkanHasilCekKeMasterStok(stokRaw, antreanCek) {
     const isArray = Array.isArray(stokRaw);
     const masterClone = isArray
       ? stokRaw.map((item) => (item && typeof item === "object" ? { ...item } : item))
-      : (stokRaw && typeof stokRaw === "object"
-          ? Object.fromEntries(
-              Object.entries(stokRaw).map(([k, v]) => [k, v && typeof v === "object" ? { ...v } : v])
-            )
-          : {});
+      : stokRaw && typeof stokRaw === "object"
+      ? Object.fromEntries(
+          Object.entries(stokRaw).map(([k, v]) => [k, v && typeof v === "object" ? { ...v } : v])
+        )
+      : {};
 
     const cekByKode = new Map();
     antreanCek.forEach((entry) => {
@@ -487,26 +512,53 @@ document.addEventListener("DOMContentLoaded", () => {
       const utuhanMasuk = parseAngka(entry.utuhan ?? entry.utuhanPkt);
       const totalMasuk = parseAngka(entry.total ?? entry.qty_fisik ?? entry.qtyFisik ?? entry.qty);
 
+      const rakUmum = String(entry.rak || entry.RAK || "").trim().toUpperCase();
       const rakBeceran = String(
-        entry.rakBeceran || entry.beceran_rak || (tipe === "BECERAN" ? entry.rak : "") || ""
+        entry.rakBeceran || entry.beceran_rak || (tipe === "BECERAN" ? rakUmum : "") || ""
       )
         .trim()
         .toUpperCase();
       const rakUtuhan = String(
-        entry.rakUtuhan || entry.utuhan_rak || (tipe === "UTUHAN" ? entry.rak : "") || ""
+        entry.rakUtuhan || entry.utuhan_rak || (tipe === "UTUHAN" ? rakUmum : "") || ""
       )
         .trim()
         .toUpperCase();
 
-      cekByKode.set(kode, {
-        kode,
-        tipe,
-        beceranMasuk,
-        utuhanMasuk,
-        totalMasuk,
-        rakBeceran,
-        rakUtuhan
-      });
+      const prev = cekByKode.get(kode);
+      if (!prev) {
+        cekByKode.set(kode, {
+          kode,
+          tipe,
+          beceranMasuk,
+          utuhanMasuk,
+          totalMasuk,
+          rakBeceran: gabungDaftarRakUnik("", rakBeceran),
+          rakUtuhan: gabungDaftarRakUnik("", rakUtuhan)
+        });
+      } else {
+        const becGab =
+          prev.beceranMasuk !== null || beceranMasuk !== null
+            ? (prev.beceranMasuk ?? 0) + (beceranMasuk ?? 0)
+            : null;
+        const uthGab =
+          prev.utuhanMasuk !== null || utuhanMasuk !== null
+            ? (prev.utuhanMasuk ?? 0) + (utuhanMasuk ?? 0)
+            : null;
+        const totGab =
+          prev.totalMasuk !== null || totalMasuk !== null
+            ? (prev.totalMasuk ?? 0) + (totalMasuk ?? 0)
+            : null;
+
+        cekByKode.set(kode, {
+          kode,
+          tipe: tipe || prev.tipe,
+          beceranMasuk: becGab,
+          utuhanMasuk: uthGab,
+          totalMasuk: totGab,
+          rakBeceran: gabungDaftarRakUnik(prev.rakBeceran, rakBeceran),
+          rakUtuhan: gabungDaftarRakUnik(prev.rakUtuhan, rakUtuhan)
+        });
+      }
     });
 
     const patchMap = {};
@@ -531,7 +583,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const totalBaru =
         cek.totalMasuk !== null && cek.beceranMasuk === null && cek.utuhanMasuk === null
           ? cek.totalMasuk
-          : (utuhanBaru + beceranBaru);
+          : utuhanBaru + beceranBaru;
 
       const selisihBaru = totalBaru - bosnet;
       const keteranganBaru =
@@ -545,8 +597,8 @@ document.addEventListener("DOMContentLoaded", () => {
         base.detail_rak && typeof base.detail_rak === "object" ? { ...base.detail_rak } : {};
       const detailRakBaru = {
         ...detailRakLama,
-        beceran_rak: cek.rakBeceran || detailRakLama.beceran_rak || "",
-        utuhan_rak: cek.rakUtuhan || detailRakLama.utuhan_rak || ""
+        beceran_rak: gabungDaftarRakUnik(detailRakLama.beceran_rak, cek.rakBeceran),
+        utuhan_rak: gabungDaftarRakUnik(detailRakLama.utuhan_rak, cek.rakUtuhan)
       };
 
       const itemFinal = {
@@ -561,7 +613,7 @@ document.addEventListener("DOMContentLoaded", () => {
         total: totalBaru,
         selisih: selisihBaru,
         keterangan: keteranganBaru,
-        qa: selisihBaru < 0 ? Math.abs(selisihBaru) : (parseAngka(base.qa) ?? 0),
+        qa: selisihBaru < 0 ? Math.abs(selisihBaru) : parseAngka(base.qa) ?? 0,
         detail_rak: detailRakBaru
       };
 
@@ -588,7 +640,7 @@ document.addEventListener("DOMContentLoaded", () => {
         kodeTerisi.add(kodeItem);
         const itemFinal = bangunItemRTDB(item, kodeItem, cek);
         masterClone[i] = itemFinal;
-        patchMap[kodeItem] = itemFinal;
+        patchMap[String(i)] = itemFinal;
       });
     } else if (masterClone && typeof masterClone === "object") {
       Object.entries(masterClone).forEach(([key, val]) => {
@@ -603,7 +655,7 @@ document.addEventListener("DOMContentLoaded", () => {
         kodeTerisi.add(kodeItem);
         const itemFinal = bangunItemRTDB(val, kodeItem, cek);
         masterClone[key] = itemFinal;
-        patchMap[kodeItem] = itemFinal;
+        patchMap[key] = itemFinal;
       });
     }
 
@@ -612,10 +664,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const itemBaru = bangunItemRTDB(null, kode, cek);
       if (isArray) {
         masterClone.unshift(itemBaru);
+        patchMap[kode] = itemBaru;
       } else {
         masterClone[kode] = itemBaru;
+        patchMap[kode] = itemBaru;
       }
-      patchMap[kode] = itemBaru;
     });
 
     return { masterTerupdate: masterClone, patchMap };
@@ -662,9 +715,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (subDownloadEl) {
-      subDownloadEl.textContent = (stokMeta && stokData)
-        ? `Tersimpan: ${stokMeta.tanggalFormatted} (${jmlStok} stok • ${jmlBlok} blok)`
-        : "Pilih tanggal stok_wh3 + stok_blok harian untuk disimpan offline";
+      subDownloadEl.textContent =
+        stokMeta && stokData
+          ? `Tersimpan: ${stokMeta.tanggalFormatted} (${jmlStok} stok • ${jmlBlok} blok)`
+          : "Pilih tanggal stok_wh3 + stok_blok harian untuk disimpan offline";
     }
 
     if (subBarangEl) {
@@ -678,7 +732,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (subMasterDataEl) {
-      const tglLabel = (stokMeta && stokData) ? `${stokMeta.tanggalFormatted} (${jmlStok} item)` : "-";
+      const tglLabel = stokMeta && stokData ? `${stokMeta.tanggalFormatted} (${jmlStok} item)` : "-";
       const brgStatusLabel = isBarangAktif ? `Aktif (${jmlBarang})` : "Nonaktif";
       subMasterDataEl.textContent = `Stok & Blok: ${tglLabel} | Master Barang: ${brgStatusLabel}`;
     }
@@ -697,22 +751,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const metaBrgJmlEl = document.getElementById("wh3-meta-barang-jumlah");
     const metaBrgWaktuEl = document.getElementById("wh3-meta-barang-waktu");
 
-    if (metaTglEl) metaTglEl.textContent = (stokMeta && stokData) ? stokMeta.tanggalFormatted : "-";
-    if (metaNodeEl) metaNodeEl.textContent = (stokMeta && stokData) ? stokMeta.nodeKey : "-";
+    if (metaTglEl) metaTglEl.textContent = stokMeta && stokData ? stokMeta.tanggalFormatted : "-";
+    if (metaNodeEl) metaNodeEl.textContent = stokMeta && stokData ? stokMeta.nodeKey : "-";
     if (metaJmlEl) metaJmlEl.textContent = String(jmlStok);
     if (metaBlokJmlEl) metaBlokJmlEl.textContent = `${jmlBlok} blok`;
     if (metaWaktuEl) {
-      metaWaktuEl.textContent = (stokMeta && stokData && stokMeta.downloadedAt)
-        ? new Date(stokMeta.downloadedAt).toLocaleString("id-ID")
-        : "-";
+      metaWaktuEl.textContent =
+        stokMeta && stokData && stokMeta.downloadedAt
+          ? new Date(stokMeta.downloadedAt).toLocaleString("id-ID")
+          : "-";
     }
 
     if (metaBrgStatusEl) metaBrgStatusEl.textContent = isBarangAktif ? "Master Barang Aktif" : "Nonaktif";
     if (metaBrgJmlEl) metaBrgJmlEl.textContent = String(jmlBarang);
     if (metaBrgWaktuEl) {
-      metaBrgWaktuEl.textContent = (isBarangAktif && barangMeta && barangMeta.downloadedAt)
-        ? new Date(barangMeta.downloadedAt).toLocaleString("id-ID")
-        : "-";
+      metaBrgWaktuEl.textContent =
+        isBarangAktif && barangMeta && barangMeta.downloadedAt
+          ? new Date(barangMeta.downloadedAt).toLocaleString("id-ID")
+          : "-";
     }
   }
 
@@ -748,24 +804,32 @@ document.addEventListener("DOMContentLoaded", () => {
         metaAktif = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
       } catch (_) {}
 
-      listEl.innerHTML = tanggalList.map((yyyymmdd) => {
-        const isAktif = metaAktif && metaAktif.tanggal === yyyymmdd;
-        return `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid ${isAktif ? "#10b981" : "#e2e8f0"};border-radius:10px;background:${isAktif ? "#ecfdf5" : "#ffffff"};">
-            <div>
-              <div style="font-size:12px;font-weight:700;color:#0f172a;">
-                📅 Stok Bosnet: ${formatSlash(yyyymmdd)}
+      listEl.innerHTML = tanggalList
+        .map((yyyymmdd) => {
+          const isAktif = metaAktif && metaAktif.tanggal === yyyymmdd;
+          return `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid ${
+              isAktif ? "#10b981" : "#e2e8f0"
+            };border-radius:10px;background:${isAktif ? "#ecfdf5" : "#ffffff"};">
+              <div>
+                <div style="font-size:12px;font-weight:700;color:#0f172a;">
+                  📅 Stok Bosnet: ${formatSlash(yyyymmdd)}
+                </div>
+                <div style="font-size:11px;color:#64748b;margin-top:2px;">
+                  ${
+                    isAktif
+                      ? "Sudah diunduh (stok + blok aktif offline)"
+                      : "Unduh master stok tanggal & akumulasi stok blok"
+                  }
+                </div>
               </div>
-              <div style="font-size:11px;color:#64748b;margin-top:2px;">
-                ${isAktif ? "Sudah diunduh (stok + blok aktif offline)" : "Unduh master stok tanggal & akumulasi stok blok"}
-              </div>
+              <button type="button" onclick="unduhMasterStokWH3('${yyyymmdd}', this)" style="padding:6px 12px;border-radius:8px;border:none;background:#2563eb;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">
+                Pilih
+              </button>
             </div>
-            <button type="button" onclick="unduhMasterStokWH3('${yyyymmdd}', this)" style="padding:6px 12px;border-radius:8px;border:none;background:#2563eb;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;">
-              Pilih
-            </button>
-          </div>
-        `;
-      }).join("");
+          `;
+        })
+        .join("");
     } catch (err) {
       console.error(err);
       listEl.innerHTML = `<div style="font-size:12px;color:#dc2626;text-align:center;padding:16px 0;">Gagal memuat daftar tanggal. Cek koneksi internet.</div>`;
@@ -795,10 +859,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!resStok.ok) throw new Error(`HTTP Stok ${resStok.status}`);
       if (!resBlok.ok) throw new Error(`HTTP Blok ${resBlok.status}`);
 
-      const [payloadStok, payloadBlok] = await Promise.all([
-        resStok.json(),
-        resBlok.json()
-      ]);
+      const [payloadStok, payloadBlok] = await Promise.all([resStok.json(), resBlok.json()]);
 
       if (!payloadStok) throw new Error("Data stok kosong");
 
@@ -819,9 +880,11 @@ document.addEventListener("DOMContentLoaded", () => {
       window.tutupModalMasterStokWH3();
       notifyToast(`Master Stok & Blok (${meta.tanggalFormatted}) tersimpan offline`, "sukses");
 
-      window.dispatchEvent(new CustomEvent("stok_wh3:masterStokDownloaded", {
-        detail: { meta, data: payloadStok, blok: payloadBlok || {} }
-      }));
+      window.dispatchEvent(
+        new CustomEvent("stok_wh3:masterStokDownloaded", {
+          detail: { meta, data: payloadStok, blok: payloadBlok || {} }
+        })
+      );
     } catch (err) {
       console.error(err);
       notifyToast(`Gagal mengunduh master stok & blok ${formatSlash(yyyymmdd)}`, "gagal");
@@ -856,11 +919,16 @@ document.addEventListener("DOMContentLoaded", () => {
       await idbPut("master_barang", payloadBarang);
 
       await refreshUIWH3();
-      notifyToast(`Master Barang Aktif (${hitungRecord(payloadBarang)} kode) tersimpan di perangkat`, "sukses");
+      notifyToast(
+        `Master Barang Aktif (${hitungRecord(payloadBarang)} kode) tersimpan di perangkat`,
+        "sukses"
+      );
 
-      window.dispatchEvent(new CustomEvent("stok_wh3:masterBarangDownloaded", {
-        detail: { meta: metaBarang, data: payloadBarang }
-      }));
+      window.dispatchEvent(
+        new CustomEvent("stok_wh3:masterBarangDownloaded", {
+          detail: { meta: metaBarang, data: payloadBarang }
+        })
+      );
     } catch (err) {
       console.error(err);
       notifyToast("Gagal mengunduh master_barang. Cek koneksi internet.", "gagal");
@@ -874,7 +942,7 @@ document.addEventListener("DOMContentLoaded", () => {
   window.toggleDetailMasterDataWH3 = function () {
     const box = document.getElementById("wh3-detail-master-box");
     if (!box) return;
-    box.style.display = (box.style.display === "none" || !box.style.display) ? "block" : "none";
+    box.style.display = box.style.display === "none" || !box.style.display ? "block" : "none";
     refreshUIWH3();
   };
 
@@ -907,10 +975,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (item.uploaded === true) return false;
     const kode = String(item.kode || item.KODE || item.kode_barang || "").trim();
     if (!kode) return false;
-    const qty = parseAngka(
-      item.total ?? item.TOTAL ?? item.qty_fisik ?? item.qtyFisik ?? item.qty ?? item.utuhan ?? item.beceran
-    );
-    return qty !== null && qty > 0;
+    const qty = ekstrakQtyCek(item);
+    return qty !== null && qty >= 0;
   }
 
   function getAntreanUploadWH3() {
@@ -990,20 +1056,26 @@ document.addEventListener("DOMContentLoaded", () => {
       meta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
     } catch (_) {}
 
+    const stokOffline = await idbGet("stok_harian");
     const antrean = getAntreanUploadWH3();
+    const kodeUnikCount = new Set(
+      antrean.map((x) => String(x.kode || x.KODE || x.kode_barang || "").trim().toUpperCase())
+    ).size;
 
     modal.style.display = "flex";
 
-    const labelMaster = (meta && meta.tanggalFormatted)
-      ? `Master Stok Aktif: <b>${meta.tanggalFormatted}</b> (${meta.nodeKey || "stokwh3_" + meta.tanggal})`
-      : `<span style="color:#dc2626;font-weight:700;">Belum ada Master Stok aktif (unduh dulu di pengaturan)</span>`;
+    const labelMaster =
+      meta && meta.tanggalFormatted
+        ? `Master Stok Aktif: <b>${meta.tanggalFormatted}</b> (${meta.nodeKey || "stokwh3_" + meta.tanggal})`
+        : `<span style="color:#dc2626;font-weight:700;">Belum ada Master Stok aktif (unduh dulu di pengaturan)</span>`;
 
     if (infoEl) {
-      infoEl.innerHTML = `${labelMaster}<br>Total data siap diunggah: <b>${antrean.length}</b> item`;
+      infoEl.innerHTML = `${labelMaster}<br>Total baris siap diunggah: <b>${antrean.length}</b> item (${kodeUnikCount} kode unik)`;
     }
 
+    const bisaUpload = Boolean(antrean.length && meta && meta.tanggal && stokOffline && !isUploadingWH3);
     if (btnUploadEl) {
-      btnUploadEl.disabled = !antrean.length || !meta || !meta.tanggal;
+      btnUploadEl.disabled = !bisaUpload;
       btnUploadEl.style.opacity = btnUploadEl.disabled ? "0.5" : "1";
     }
 
@@ -1018,43 +1090,47 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    listEl.innerHTML = antrean.map((item, idx) => {
-      const kode = String(item.kode || item.KODE || item.kode_barang || "-").toUpperCase();
-      const qty = parseAngka(
-        item.total ?? item.TOTAL ?? item.qty_fisik ?? item.qtyFisik ?? item.qty
-      ) ?? 0;
-      const rak = String(
-        item.rak || item.rakUtuhan || item.rakBeceran || item.RAK || "-"
-      ).toUpperCase();
-      const tipe = String(item.tipe || item.mode || "BECERAN").toUpperCase();
-      const jam = String(item.jam || "-");
+    listEl.innerHTML = antrean
+      .map((item, idx) => {
+        const kode = String(item.kode || item.KODE || item.kode_barang || "-").trim().toUpperCase();
+        const qty = ekstrakQtyCek(item) ?? 0;
+        const rak = String(
+          item.rak || item.rakUtuhan || item.rakBeceran || item.RAK || "-"
+        )
+          .trim()
+          .toUpperCase();
+        const tipe = String(item.tipe || item.mode || "BECERAN").trim().toUpperCase();
+        const jam = String(item.jam || "-");
 
-      const rincian = [];
-      const uth = parseAngka(item.utuhan);
-      const bec = parseAngka(item.beceran);
-      if (uth !== null && uth > 0) rincian.push(`Utuhan: ${uth.toLocaleString("id-ID")}`);
-      if (bec !== null && bec > 0) rincian.push(`Beceran: ${bec.toLocaleString("id-ID")}`);
-      const subRincian = rincian.length ? ` • ${rincian.join(" + ")}` : "";
+        const rincian = [];
+        const uth = parseAngka(item.utuhan ?? item.utuhanPkt);
+        const bec = parseAngka(item.beceran ?? item.qtyBeceranPkt);
+        if (uth !== null && uth > 0) rincian.push(`Utuhan: ${uth.toLocaleString("id-ID")}`);
+        if (bec !== null && bec > 0) rincian.push(`Beceran: ${bec.toLocaleString("id-ID")}`);
+        const subRincian = rincian.length ? ` • ${rincian.join(" + ")}` : "";
 
-      return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
-          <div>
-            <div style="font-size:12px;font-weight:700;color:#0f172a;">
-              ${idx + 1}. ${kode} • Qty ${qty.toLocaleString("id-ID")} (${tipe})
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
+            <div>
+              <div style="font-size:12px;font-weight:700;color:#0f172a;">
+                ${idx + 1}. ${kode} • Qty ${qty.toLocaleString("id-ID")} (${tipe})
+              </div>
+              <div style="font-size:11px;color:#64748b;margin-top:2px;">
+                Rak: ${rak} • Jam: ${jam}${subRincian}
+              </div>
             </div>
-            <div style="font-size:11px;color:#64748b;margin-top:2px;">
-              Rak: ${rak} • Jam: ${jam}${subRincian}
-            </div>
+            <span style="padding:4px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:700;white-space:nowrap;">
+              SIAP UPLOAD
+            </span>
           </div>
-          <span style="padding:4px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:700;white-space:nowrap;">
-            SIAP UPLOAD
-          </span>
-        </div>
-      `;
-    }).join("");
+        `;
+      })
+      .join("");
   };
 
   window.eksekusiUploadDataStokWH3 = async function (btnEl) {
+    if (isUploadingWH3) return;
+
     let meta = null;
     try {
       meta = JSON.parse(localStorage.getItem(KEY_MASTER_META) || "null");
@@ -1075,6 +1151,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    isUploadingWH3 = true;
     const teksAwal = btnEl ? btnEl.textContent : "Upload Data";
     if (btnEl) {
       btnEl.disabled = true;
@@ -1086,50 +1163,65 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       const { masterTerupdate, patchMap } = gabungkanHasilCekKeMasterStok(stokOffline, antrean);
-      await idbPut("stok_harian", masterTerupdate);
+      const waktuUpload = new Date().toISOString();
 
-      // Opsional: simpan log sesi opname
-      const resLog = await fetch(`${DB_URL}/stok_wh3_opname/opnamewh3_${tgl}.json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const payloadPatch = {
+        ...patchMap,
+        _last_upload: {
           gudang: "WH-3",
           tanggalMaster: tgl,
           nodeKey,
-          uploadedAt: new Date().toISOString(),
-          items: antrean
-        })
+          uploadedAt: waktuUpload,
+          uploadedRowsCount: antrean.length,
+          uploadedUniqueCodesCount: Object.keys(patchMap).length,
+          kodes: Array.from(
+            new Set(
+              antrean
+                .map((x) => String(x.kode || x.KODE || x.kode_barang || "").trim().toUpperCase())
+                .filter(Boolean)
+            )
+          )
+        }
+      };
+
+      const resPatch = await fetch(`${DB_URL}/stok_wh3/${nodeKey}.json`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payloadPatch)
       });
-      if (!resLog.ok) throw new Error(`HTTP Opname ${resLog.status}`);
+      if (!resPatch.ok) throw new Error(`HTTP Patch Master ${resPatch.status}`);
 
-      // Patch langsung item yang diinput ke node master stok tanggal aktif
-      if (Object.keys(patchMap).length > 0) {
-        const resPatch = await fetch(`${DB_URL}/stok_wh3/${nodeKey}.json`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patchMap)
-        });
-        if (!resPatch.ok) throw new Error(`HTTP Patch Master ${resPatch.status}`);
-      }
+      await idbPut("stok_harian", masterTerupdate);
 
-      const updated = semua.map((x) => ({
-        ...x,
-        uploaded: true,
-        uploadedAt: x.uploaded ? x.uploadedAt : new Date().toISOString()
-      }));
+      const updated = semua.map((x) =>
+        isItemSiapUploadWH3(x)
+          ? {
+              ...x,
+              uploaded: true,
+              uploadedAt: x.uploadedAt || waktuUpload,
+              uploadedToNode: nodeKey
+            }
+          : x
+      );
       localStorage.setItem(KEY_HASIL_CEK, JSON.stringify(updated));
 
       await refreshUIWH3();
       window.tutupModalUploadStokWH3();
-      notifyToast(`Berhasil mengisi ${antrean.length} data input fisik ke Master Stok (${meta.tanggalFormatted})`, "sukses");
+      notifyToast(
+        `Berhasil upload ${antrean.length} baris cek fisik ke Master Stok (${meta.tanggalFormatted})`,
+        "sukses"
+      );
 
-      window.dispatchEvent(new CustomEvent("stok_wh3:hasilCekUploadedToMaster", {
-        detail: { meta, data: masterTerupdate, uploadedCount: antrean.length }
-      }));
+      window.dispatchEvent(
+        new CustomEvent("stok_wh3:hasilCekUploadedToMaster", {
+          detail: { meta, data: masterTerupdate, uploadedCount: antrean.length }
+        })
+      );
     } catch (err) {
       console.error(err);
       notifyToast("Gagal mengunggah hasil input fisik ke Master Stok", "gagal");
     } finally {
+      isUploadingWH3 = false;
       if (btnEl) {
         btnEl.disabled = false;
         btnEl.textContent = teksAwal;
@@ -1140,6 +1232,8 @@ document.addEventListener("DOMContentLoaded", () => {
   window.uploadDataStokWH3 = window.bukaModalUploadStokWH3;
 
   document.addEventListener("DOMContentLoaded", () => {
+    refreshUIWH3();
+
     const pemicuUpload = document.querySelector(
       '[onclick*="uploadDataStokWH3"], #wh3-btn-upload-stok, [data-action="upload-stok-wh3"]'
     );
@@ -1174,14 +1268,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   window.getRiwayatInputWH3Lokal = function () {
     try {
-      const raw = JSON.parse(localStorage.getItem(KEY_RIWAYAT_SESI) || "[]");
-      return Array.isArray(raw) ? raw : [];
+      const sesiRaw = JSON.parse(localStorage.getItem(KEY_RIWAYAT_SESI) || "[]");
+      const sesiList = Array.isArray(sesiRaw)
+        ? sesiRaw
+        : sesiRaw && typeof sesiRaw === "object"
+        ? Object.values(sesiRaw)
+        : [];
+      const cekList = getHasilCekLokal();
+      return { sesi: sesiList, hasilCek: cekList };
     } catch (_) {
-      return [];
+      return { sesi: [], hasilCek: [] };
     }
   };
-
-  document.addEventListener("DOMContentLoaded", refreshUIWH3);
 })();
 
 window.kembaliKeMenuUtama = function () {
@@ -1623,16 +1721,18 @@ window.kembaliKeMenuUtama = function () {
 })();
 
 // ============================================================================
-// MODUL 3C: RIWAYAT TERAKHIR INPUT + MODAL EDIT & HAPUS
+// MODUL 3C: RIWAYAT TERAKHIR INPUT + MODAL EDIT & HAPUS + VALIDASI RAK UTUHAN
 // ============================================================================
 
 (function () {
   const KEY_RIWAYAT_SESI = "stok_wh3_riwayat_input_sesi";
   const KEY_HASIL_CEK    = "stok_wh3_hasil_cek_fisik";
   const ID_MODAL_RIWAYAT = "wh3-modal-edit-riwayat";
+  const INISIAL_RAK_TERLARANG = new Set(["B", "C", "D"]);
 
   let riwayatInput = [];
   let indeksAktifModal = -1;
+  let alertTerakhirKey = "";
 
   function getar(jenis) {
     if (typeof window.getarGlobal === "function") {
@@ -1668,6 +1768,206 @@ window.kembaliKeMenuUtama = function () {
     return Math.round(n).toLocaleString("id-ID");
   }
 
+  function ambilInisialRakUtuhan(rakStr) {
+    const bersih = String(rakStr || "").trim().toUpperCase();
+    if (!bersih || bersih === "-") return "";
+    const matchHuruf = bersih.match(/[A-Z]/);
+    return matchHuruf ? matchHuruf[0] : "";
+  }
+
+  function cariElemenInputKodeBarang() {
+    const byId =
+      document.getElementById("wh3-input-kode") ||
+      document.getElementById("kode-barang") ||
+      document.getElementById("input-kode");
+    if (byId) return byId;
+
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input:not([type])'));
+    return (
+      inputs.find((el) => {
+        const ph = String(el.placeholder || "").toUpperCase();
+        const aria = String(el.getAttribute("aria-label") || "").toUpperCase();
+        const name = String(el.name || "").toUpperCase();
+        return ph.includes("KODE") || aria.includes("KODE") || name.includes("KODE");
+      }) || null
+    );
+  }
+
+  function cariElemenInputRakUtuhan() {
+    const byId =
+      document.getElementById("wh3-input-rak-utuhan") ||
+      document.getElementById("rak-utuhan") ||
+      document.getElementById("input-rak-utuhan");
+    if (byId) return byId;
+
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input:not([type])'));
+    return (
+      inputs.find((el) => {
+        const ph = String(el.placeholder || "").toUpperCase();
+        const aria = String(el.getAttribute("aria-label") || "").toUpperCase();
+        const name = String(el.name || "").toUpperCase();
+        return ph.includes("RAK UTUHAN") || aria.includes("RAK UTUHAN") || name.includes("RAK_UTUHAN");
+      }) || null
+    );
+  }
+
+  function kosongkanFormInputUtuhan() {
+    const rakEl = cariElemenInputRakUtuhan();
+
+    if (rakEl) {
+      rakEl.value = "";
+      rakEl.style.borderColor = "";
+      rakEl.style.backgroundColor = "";
+      rakEl.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    const kontainerForm =
+      rakEl?.closest("form, .input-card, .form-input, [data-tab='input']") || document;
+    kontainerForm.querySelectorAll('input[type="number"]').forEach((numEl) => {
+      if (numEl.offsetParent !== null) {
+        numEl.value = "";
+        numEl.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+
+    alertTerakhirKey = "";
+    if (kodeEl && kodeEl.offsetParent !== null) {
+      kodeEl.focus();
+    } else if (rakEl && rakEl.offsetParent !== null) {
+      rakEl.focus();
+    }
+  }
+  
+
+  function tampilkanMiuiAlertRak(pesan, alertKey = "") {
+    if (alertKey && alertTerakhirKey === alertKey) return;
+    if (alertKey) alertTerakhirKey = alertKey;
+
+    getar("gagal");
+
+    const boxMiui = document.getElementById("miui-global-miuiAlert");
+    const teksMiui = document.getElementById("miui-miuiAlert-message");
+
+    if (typeof window.miuiAlert === "function" && boxMiui && teksMiui) {
+      window.miuiAlert(pesan);
+    } else {
+      tampilToast(pesan, "gagal");
+    }
+
+    kosongkanFormInputUtuhan();
+  }
+
+  function cekRakUtuhanSudahDipakai(rakStr, kodeStr = "", abaikanIndex = -1) {
+    const rak = String(rakStr || "").trim().toUpperCase();
+    const kode = String(kodeStr || "").trim().toUpperCase();
+    if (!rak || rak === "-") {
+      return { diblokir: false, inisial: "", kode: "", rak: "", pesan: "" };
+    }
+
+    const inisial = ambilInisialRakUtuhan(rak);
+    if (!INISIAL_RAK_TERLARANG.has(inisial)) {
+      return { diblokir: false, inisial, kode, rak, pesan: "" };
+    }
+
+    const itemCocok = riwayatInput.find((item, idx) => {
+      if (idx === abaikanIndex) return false;
+      const rItem = String(item?.rak || item?.RAK || "").trim().toUpperCase();
+      return rItem === rak;
+    });
+
+    if (itemCocok) {
+      const kodeTerpakai = String(
+        itemCocok.kode || itemCocok.KODE || itemCocok.kode_barang || kode || ""
+      )
+        .trim()
+        .toUpperCase();
+      return {
+        diblokir: true,
+        inisial,
+        kode: kodeTerpakai,
+        rak,
+        pesan: `kode rak ${rak} sudah dipakai untuk ${kodeTerpakai} silakan cek kembali input lokasi raknya`
+      };
+    }
+
+    return { diblokir: false, inisial, kode, rak, pesan: "" };
+  }
+
+  window.validasiRakUtuhanSaatInputWH3 = function (paksaAlert = true) {
+    const rakEl = cariElemenInputRakUtuhan();
+    const kodeEl = cariElemenInputKodeBarang();
+    if (!rakEl) return { diblokir: false, inisial: "", kode: "", rak: "", pesan: "" };
+
+    const rakVal = String(rakEl.value || "").trim().toUpperCase();
+    const kodeVal = String(kodeEl?.value || "").trim().toUpperCase();
+    const hasil = cekRakUtuhanSudahDipakai(rakVal, kodeVal);
+
+    if (hasil.diblokir) {
+      rakEl.style.borderColor = "#dc2626";
+      rakEl.style.backgroundColor = "#fef2f2";
+      if (paksaAlert) {
+        tampilkanMiuiAlertRak(hasil.pesan, `${hasil.kode}__${hasil.rak}`);
+      }
+    } else {
+      alertTerakhirKey = "";
+      rakEl.style.borderColor = "";
+      rakEl.style.backgroundColor = "";
+    }
+
+    return hasil;
+  };
+
+  function pasangListenerRakUtuhan() {
+    const rakEl = cariElemenInputRakUtuhan();
+    const kodeEl = cariElemenInputKodeBarang();
+
+    if (rakEl && !rakEl.dataset.wh3RakUtuhanBound) {
+      rakEl.dataset.wh3RakUtuhanBound = "1";
+      const onPerubahanRak = () => {
+        rakEl.value = rakEl.value.toUpperCase();
+        window.validasiRakUtuhanSaatInputWH3(true);
+      };
+      rakEl.addEventListener("input", onPerubahanRak);
+      rakEl.addEventListener("change", onPerubahanRak);
+    }
+
+    if (kodeEl && !kodeEl.dataset.wh3KodeUtuhanBound) {
+      kodeEl.dataset.wh3KodeUtuhanBound = "1";
+      const onPerubahanKode = () => {
+        kodeEl.value = kodeEl.value.toUpperCase();
+        window.validasiRakUtuhanSaatInputWH3(true);
+      };
+      kodeEl.addEventListener("input", onPerubahanKode);
+      kodeEl.addEventListener("change", onPerubahanKode);
+    }
+
+    if (!document.body.dataset.wh3SimpanRakUtuhanGuard) {
+      document.body.dataset.wh3SimpanRakUtuhanGuard = "1";
+      document.addEventListener(
+        "click",
+        (e) => {
+          const btn = e.target.closest("button, [role='button'], input[type='submit']");
+          if (!btn) return;
+          const teksBtn = String(btn.textContent || btn.value || "").trim().toUpperCase();
+          if (teksBtn !== "SIMPAN") return;
+
+          const elRak = cariElemenInputRakUtuhan();
+          if (!elRak || elRak.offsetParent === null) return;
+
+          const cek = window.validasiRakUtuhanSaatInputWH3(false);
+          if (cek.diblokir) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            alertTerakhirKey = "";
+            tampilkanMiuiAlertRak(cek.pesan, `SIMPAN__${cek.kode}__${cek.rak}`);
+          }
+        },
+        true
+      );
+    }
+  }
+
   function normalisasiEntryRiwayat(item) {
     if (!item || typeof item !== "object") return null;
     const kode = String(item.kode || item.KODE || item.kode_barang || "").trim().toUpperCase();
@@ -1679,7 +1979,15 @@ window.kembaliKeMenuUtama = function () {
     const tipe = tipeRaw === "UTUHAN" ? "UTUHAN" : "BECERAN";
     const jam = String(item.jam || item.waktu || "").trim() || "-";
 
-    return { kode, qty, rak, tipe, jam };
+    return {
+      ...item,
+      kode,
+      qty,
+      rak,
+      tipe,
+      jam,
+      uploaded: Boolean(item.uploaded)
+    };
   }
 
   function muatRiwayatDariStorage() {
@@ -1700,61 +2008,66 @@ window.kembaliKeMenuUtama = function () {
 
   function sinkronkanHasilCekDariRiwayat() {
     try {
-      const rekapMap = new Map();
+      const rakPerKode = new Map();
       riwayatInput.forEach((entry) => {
         if (!entry) return;
         const kode = String(entry.kode || "").trim().toUpperCase();
-        if (!kode) return;
-
-        const qtyAman = parseAngkaRiwayat(entry.qty ?? entry.total) ?? 0;
-        const tipeEntry = String(entry.tipe || "BECERAN").trim().toUpperCase();
-        const beceranEntry = parseAngkaRiwayat(entry.beceran) ?? (tipeEntry === "BECERAN" ? qtyAman : 0);
-        const utuhanEntry = parseAngkaRiwayat(entry.utuhan) ?? (tipeEntry === "UTUHAN" ? qtyAman : 0);
-        const rakEntry = String(entry.rak || "-").trim().toUpperCase() || "-";
-        const rakBecEntry = String(entry.rakBeceran || (tipeEntry === "BECERAN" ? rakEntry : "") || "").trim().toUpperCase();
-        const rakUtuEntry = String(entry.rakUtuhan || (tipeEntry === "UTUHAN" ? rakEntry : "") || "").trim().toUpperCase();
-
-        const prev = rekapMap.get(kode) || {
-          kode,
-          beceran: null,
-          utuhan: null,
-          total: 0,
-          qty_fisik: 0,
-          delta: 0,
-          rak: "-",
-          rakBeceran: "",
-          rakUtuhan: "",
-          tipe: tipeEntry,
-          jam: entry.jam || "",
-          sudahInput: true,
-          uploaded: false
-        };
-
-        if (tipeEntry === "PKT") {
-          prev.beceran = beceranEntry;
-          prev.utuhan = utuhanEntry;
-          prev.total = qtyAman;
-        } else if (tipeEntry === "UTUHAN") {
-          prev.utuhan = (parseAngkaRiwayat(prev.utuhan) ?? 0) + utuhanEntry;
-          prev.total = (parseAngkaRiwayat(prev.beceran) ?? 0) + prev.utuhan;
-        } else {
-          prev.beceran = (parseAngkaRiwayat(prev.beceran) ?? 0) + beceranEntry;
-          prev.total = prev.beceran + (parseAngkaRiwayat(prev.utuhan) ?? 0);
-        }
-
-        prev.qty_fisik = prev.total;
-        prev.delta = prev.total;
-        if (rakBecEntry) prev.rakBeceran = rakBecEntry;
-        if (rakUtuEntry) prev.rakUtuhan = rakUtuEntry;
-        prev.rak = rakEntry;
-        prev.tipe = tipeEntry || prev.tipe;
-        prev.jam = entry.jam || prev.jam;
-        prev.sudahInput = true;
-        prev.uploaded = false;
-        rekapMap.set(kode, prev);
+        const rak = String(entry.rak || "").trim().toUpperCase();
+        if (!kode || !rak || rak === "-") return;
+        if (!rakPerKode.has(kode)) rakPerKode.set(kode, new Set());
+        rakPerKode.get(kode).add(rak);
       });
 
-      localStorage.setItem(KEY_HASIL_CEK, JSON.stringify(Array.from(rekapMap.values())));
+      const hasilPerBaris = riwayatInput
+        .map((entry, idx) => {
+          if (!entry) return null;
+          const kode = String(entry.kode || "").trim().toUpperCase();
+          if (!kode) return null;
+
+          const qtyAman = parseAngkaRiwayat(entry.qty ?? entry.total) ?? 0;
+          const tipeEntry = String(entry.tipe || "BECERAN").trim().toUpperCase();
+          const beceranEntry =
+            parseAngkaRiwayat(entry.beceran) ?? (tipeEntry === "BECERAN" ? qtyAman : 0);
+          const utuhanEntry =
+            parseAngkaRiwayat(entry.utuhan) ?? (tipeEntry === "UTUHAN" ? qtyAman : 0);
+          const rakEntry = String(entry.rak || "-").trim().toUpperCase() || "-";
+          const semuaRakKode = rakPerKode.has(kode)
+            ? Array.from(rakPerKode.get(kode)).join(" + ")
+            : rakEntry;
+
+          const rakBecEntry = String(
+            entry.rakBeceran || (tipeEntry === "BECERAN" ? rakEntry : "") || ""
+          )
+            .trim()
+            .toUpperCase();
+          const rakUtuEntry = String(
+            entry.rakUtuhan || (tipeEntry === "UTUHAN" ? rakEntry : "") || ""
+          )
+            .trim()
+            .toUpperCase();
+
+          return {
+            id: entry.id || `rw_${idx}_${kode}_${rakEntry}`,
+            kode,
+            beceran: beceranEntry,
+            utuhan: utuhanEntry,
+            total: qtyAman,
+            qty_fisik: qtyAman,
+            qty: qtyAman,
+            delta: qtyAman,
+            rak: rakEntry,
+            rakSemua: semuaRakKode,
+            rakBeceran: rakBecEntry,
+            rakUtuhan: rakUtuEntry,
+            tipe: tipeEntry,
+            jam: entry.jam || "",
+            sudahInput: true,
+            uploaded: Boolean(entry.uploaded)
+          };
+        })
+        .filter(Boolean);
+
+      localStorage.setItem(KEY_HASIL_CEK, JSON.stringify(hasilPerBaris));
     } catch (err) {
       console.warn("Gagal menyinkronkan hasil cek fisik dari riwayat:", err);
     }
@@ -1769,6 +2082,8 @@ window.kembaliKeMenuUtama = function () {
     }
 
     window.renderRiwayatInputWH3();
+    pasangListenerRakUtuhan();
+    window.validasiRakUtuhanSaatInputWH3(false);
     if (typeof window.sinkronkanWalletBodySplitWH3 === "function") {
       await window.sinkronkanWalletBodySplitWH3();
     }
@@ -1938,6 +2253,14 @@ window.kembaliKeMenuUtama = function () {
       return;
     }
 
+    if (tipeBaru === "UTUHAN") {
+      const cekRak = cekRakUtuhanSudahDipakai(rakBaru, kodeBaru, indeksAktifModal);
+      if (cekRak.diblokir) {
+        tampilkanMiuiAlertRak(cekRak.pesan, `EDIT__${kodeBaru}__${rakBaru}`);
+        return;
+      }
+    }
+
     const lama = riwayatInput[indeksAktifModal];
     riwayatInput[indeksAktifModal] = {
       ...lama,
@@ -2008,6 +2331,8 @@ window.kembaliKeMenuUtama = function () {
     muatRiwayatDariStorage();
     sinkronkanHasilCekDariRiwayat();
     window.renderRiwayatInputWH3();
+    pasangListenerRakUtuhan();
+    window.validasiRakUtuhanSaatInputWH3(false);
   };
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -2017,6 +2342,8 @@ window.kembaliKeMenuUtama = function () {
   window.addEventListener("stok_wh3:riwayatUpdated", () => {
     muatRiwayatDariStorage();
     window.renderRiwayatInputWH3();
+    pasangListenerRakUtuhan();
+    window.validasiRakUtuhanSaatInputWH3(false);
   });
 
   window.addEventListener("stok_wh3:masterStokCleared", () => {
@@ -2024,6 +2351,7 @@ window.kembaliKeMenuUtama = function () {
     localStorage.removeItem(KEY_RIWAYAT_SESI);
     localStorage.removeItem(KEY_HASIL_CEK);
     window.renderRiwayatInputWH3();
+    window.validasiRakUtuhanSaatInputWH3(false);
   });
 
   window.addEventListener("storage", (e) => {
