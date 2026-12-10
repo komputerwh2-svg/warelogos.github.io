@@ -479,7 +479,7 @@ document.addEventListener("DOMContentLoaded", () => {
     [rakAwal, rakTambahan].forEach((sumber) => {
       if (!sumber) return;
       String(sumber)
-        .split(/\s*(?:\+|,)\s*/)
+        .split(/\s*(?:\+|,|•|;|\/)\s*/)
         .map((r) => r.trim().toUpperCase())
         .filter((r) => r && r !== "-")
         .forEach((r) => kumpulan.add(r));
@@ -613,7 +613,7 @@ document.addEventListener("DOMContentLoaded", () => {
         total: totalBaru,
         selisih: selisihBaru,
         keterangan: keteranganBaru,
-        qa: selisihBaru < 0 ? Math.abs(selisihBaru) : parseAngka(base.qa) ?? 0,
+        qa: parseAngka(base.qa) ?? 0,
         detail_rak: detailRakBaru
       };
 
@@ -872,13 +872,31 @@ document.addEventListener("DOMContentLoaded", () => {
         downloadedAt: new Date().toISOString()
       };
 
+      // Reset sisa riwayat input & hasil cek/upload lama saat mengunduh master stok baru
+      localStorage.removeItem(KEY_RIWAYAT_SESI);
+      localStorage.removeItem(KEY_HASIL_CEK);
+
       localStorage.setItem(KEY_MASTER_META, JSON.stringify(meta));
       await idbPut("stok_harian", payloadStok);
       await idbPut("stok_blok", payloadBlok || {});
 
+      if (typeof window.resetRiwayatDanUploadWH3 === "function") {
+        await window.resetRiwayatDanUploadWH3();
+      } else {
+        window.dispatchEvent(new CustomEvent("stok_wh3:masterStokCleared"));
+        window.dispatchEvent(
+          new CustomEvent("stok_wh3:riwayatUpdated", {
+            detail: { riwayat: [] }
+          })
+        );
+      }
+
       await refreshUIWH3();
       window.tutupModalMasterStokWH3();
-      notifyToast(`Master Stok & Blok (${meta.tanggalFormatted}) tersimpan offline`, "sukses");
+      notifyToast(
+        `Master Stok & Blok (${meta.tanggalFormatted}) tersimpan offline • Riwayat & upload direset`,
+        "sukses"
+      );
 
       window.dispatchEvent(
         new CustomEvent("stok_wh3:masterStokDownloaded", {
@@ -982,6 +1000,27 @@ document.addEventListener("DOMContentLoaded", () => {
   function getAntreanUploadWH3() {
     return getHasilCekLokal().filter(isItemSiapUploadWH3);
   }
+
+  function updateTeksTombolUploadWH3() {
+    const subEl = document.getElementById("wh3-sub-upload");
+    if (!subEl) return;
+
+    const antrean = getAntreanUploadWH3();
+    const totalItem = antrean.length;
+    const kodeUnik = new Set(
+      antrean.map((x) => String(x.kode || x.KODE || x.kode_barang || "").trim().toUpperCase())
+    ).size;
+
+    if (totalItem === 0) {
+      subEl.textContent = "0 data hasil cek fisik siap diunggah";
+    } else if (kodeUnik === totalItem) {
+      subEl.textContent = `${totalItem} data hasil cek fisik siap diunggah`;
+    } else {
+      subEl.textContent = `${totalItem} data (${kodeUnik} kode unik) siap diunggah`;
+    }
+  }
+
+  window.updateTeksTombolUploadWH3 = updateTeksTombolUploadWH3;
 
   function pastikanModalUploadWH3() {
     let modal = document.getElementById(ID_MODAL_UPLOAD_WH3);
@@ -1147,6 +1186,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!antrean.length) {
       notifyToast("Tidak ada data cek fisik baru untuk diunggah", "peringatan");
+      if (typeof window.updateTeksTombolUploadWH3 === "function") {
+        window.updateTeksTombolUploadWH3();
+      }
       window.tutupModalUploadStokWH3();
       return;
     }
@@ -1164,6 +1206,11 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const { masterTerupdate, patchMap } = gabungkanHasilCekKeMasterStok(stokOffline, antrean);
       const waktuUpload = new Date().toISOString();
+      const kodeTerupload = new Set(
+        antrean
+          .map((x) => String(x.kode || x.KODE || x.kode_barang || "").trim().toUpperCase())
+          .filter(Boolean)
+      );
 
       const payloadPatch = {
         ...patchMap,
@@ -1174,13 +1221,7 @@ document.addEventListener("DOMContentLoaded", () => {
           uploadedAt: waktuUpload,
           uploadedRowsCount: antrean.length,
           uploadedUniqueCodesCount: Object.keys(patchMap).length,
-          kodes: Array.from(
-            new Set(
-              antrean
-                .map((x) => String(x.kode || x.KODE || x.kode_barang || "").trim().toUpperCase())
-                .filter(Boolean)
-            )
-          )
+          kodes: Array.from(kodeTerupload)
         }
       };
 
@@ -1193,19 +1234,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
       await idbPut("stok_harian", masterTerupdate);
 
-      const updated = semua.map((x) =>
-        isItemSiapUploadWH3(x)
-          ? {
-              ...x,
-              uploaded: true,
-              uploadedAt: x.uploadedAt || waktuUpload,
-              uploadedToNode: nodeKey
-            }
-          : x
-      );
-      localStorage.setItem(KEY_HASIL_CEK, JSON.stringify(updated));
+      // 1. Keluarkan hanya item yang terupload dari KEY_HASIL_CEK
+      const sisaHasilCek = semua.filter((x) => {
+        const kodeItem = String(x?.kode || x?.KODE || x?.kode_barang || "").trim().toUpperCase();
+        return !kodeTerupload.has(kodeItem);
+      });
+      localStorage.setItem(KEY_HASIL_CEK, JSON.stringify(sisaHasilCek));
 
-      await refreshUIWH3();
+      // 2. Sinkronkan KEY_RIWAYAT_SESI agar tidak menulis ulang antrean lama ke KEY_HASIL_CEK
+      try {
+        const rawRw = JSON.parse(localStorage.getItem(KEY_RIWAYAT_SESI) || "[]");
+        if (Array.isArray(rawRw)) {
+          const sisaRiwayat = rawRw.filter((rw) => {
+            const kodeRw = String(rw?.kode || rw?.KODE || rw?.kode_barang || "").trim().toUpperCase();
+            return !kodeTerupload.has(kodeRw);
+          });
+          localStorage.setItem(KEY_RIWAYAT_SESI, JSON.stringify(sisaRiwayat));
+        }
+      } catch (_) {}
+
+      if (typeof window.sinkronkanRiwayatInputWH3 === "function") {
+        window.sinkronkanRiwayatInputWH3();
+      }
+      if (typeof refreshUIWH3 === "function") await refreshUIWH3();
+      if (typeof window.renderReviewWH3 === "function") await window.renderReviewWH3();
+      if (typeof window.renderSelisihWH3 === "function") await window.renderSelisihWH3();
+      if (typeof window.updateTeksTombolUploadWH3 === "function") {
+        window.updateTeksTombolUploadWH3();
+      }
+
       window.tutupModalUploadStokWH3();
       notifyToast(
         `Berhasil upload ${antrean.length} baris cek fisik ke Master Stok (${meta.tanggalFormatted})`,
@@ -1232,7 +1289,10 @@ document.addEventListener("DOMContentLoaded", () => {
   window.uploadDataStokWH3 = window.bukaModalUploadStokWH3;
 
   document.addEventListener("DOMContentLoaded", () => {
-    refreshUIWH3();
+    if (typeof refreshUIWH3 === "function") refreshUIWH3();
+    if (typeof window.updateTeksTombolUploadWH3 === "function") {
+      window.updateTeksTombolUploadWH3();
+    }
 
     const pemicuUpload = document.querySelector(
       '[onclick*="uploadDataStokWH3"], #wh3-btn-upload-stok, [data-action="upload-stok-wh3"]'
@@ -1643,20 +1703,9 @@ window.kembaliKeMenuUtama = function () {
       if (selisihItem < 0) selisihMinus += selisihItem;
     });
 
-    cekMap.forEach((cek, kode) => {
-      if (kodeTerproses.has(kode) || cek?.uploaded === true) return;
-      const deltaCek = parseAngka(cek.delta);
-      const qtyCek = parseAngka(cek.qty_fisik ?? cek.qtyFisik ?? cek.total ?? cek.TOTAL ?? cek.qty) ?? 0;
-      const selisihBaru = deltaCek !== null ? deltaCek : qtyCek;
-
-      totalSelisih += selisihBaru;
-      if (selisihBaru > 0) selisihPlus += selisihBaru;
-      if (selisihBaru < 0) selisihMinus += selisihBaru;
-    });
-
     // Hitung juga inputan baru yang kodenya belum ada di master stok
     cekMap.forEach((cek, kode) => {
-      if (kodeTerproses.has(kode)) return;
+      if (kodeTerproses.has(kode) || cek?.uploaded === true) return;
       const deltaCek = parseAngka(cek.delta);
       const qtyCek = parseAngka(cek.qty_fisik ?? cek.qtyFisik ?? cek.total ?? cek.TOTAL ?? cek.qty) ?? 0;
       const selisihBaru = deltaCek !== null ? deltaCek : qtyCek;
@@ -1813,6 +1862,7 @@ window.kembaliKeMenuUtama = function () {
 
   function kosongkanFormInputUtuhan() {
     const rakEl = cariElemenInputRakUtuhan();
+    const kodeEl = cariElemenInputKodeBarang();
 
     if (rakEl) {
       rakEl.value = "";
@@ -2325,6 +2375,20 @@ window.kembaliKeMenuUtama = function () {
 
   window.getRiwayatInputWH3 = function () {
     return riwayatInput;
+  };
+
+  window.tambahKeRiwayatInputWH3 = async function (entryBaru) {
+    const normal = normalisasiEntryRiwayat(entryBaru);
+    if (!normal) return;
+    riwayatInput.push(normal);
+    await simpanDanSinkronkanRiwayat();
+  };
+
+  window.resetRiwayatDanUploadWH3 = async function () {
+    riwayatInput = [];
+    localStorage.removeItem(KEY_RIWAYAT_SESI);
+    localStorage.removeItem(KEY_HASIL_CEK);
+    await simpanDanSinkronkanRiwayat();
   };
 
   window.sinkronkanRiwayatInputWH3 = function () {
@@ -3587,6 +3651,37 @@ window.kembaliKeMenuUtama = function () {
     return null;
   }
 
+  async function ambilStokHarianMandiriPKT() {
+    if (typeof window.getMasterStokWH3Offline === "function") {
+      try {
+        const resOffline = await window.getMasterStokWH3Offline();
+        if (resOffline && resOffline.stok) return resOffline.stok;
+      } catch (_) {}
+    }
+
+    if (!("indexedDB" in window)) return null;
+
+    return await new Promise((resolve) => {
+      try {
+        const req = indexedDB.open("stok_wh3_offline_db", 1);
+        req.onsuccess = (e) => {
+          try {
+            const db = e.target.result;
+            const tx = db.transaction("master_stok", "readonly");
+            const getReq = tx.objectStore("master_stok").get("stok_harian");
+            getReq.onsuccess = () => resolve(getReq.result ?? null);
+            getReq.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        };
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
   function cariQtyDiPayloadStok(payload, kodeTarget) {
     if (!payload) return null;
     const target = String(kodeTarget || "").trim().toUpperCase();
@@ -3595,7 +3690,7 @@ window.kembaliKeMenuUtama = function () {
       const found = payload.find((row) => {
         if (!row || typeof row !== "object") return false;
         const kodeRow = String(
-          row.kode || row.kodeBarang || row.id || row.itemCode || row.sku || ""
+          row.kode || row.KODE || row.kode_barang || row.kodeBarang || row.id || row.itemCode || row.sku || ""
         )
           .trim()
           .toUpperCase();
@@ -3614,7 +3709,7 @@ window.kembaliKeMenuUtama = function () {
         }
         if (v && typeof v === "object") {
           const kodeRow = String(
-            v.kode || v.kodeBarang || v.id || v.itemCode || v.sku || ""
+            v.kode || v.KODE || v.kode_barang || v.kodeBarang || v.id || v.itemCode || v.sku || ""
           )
             .trim()
             .toUpperCase();
@@ -3633,14 +3728,9 @@ window.kembaliKeMenuUtama = function () {
       return cacheStokHarianPKT;
     }
 
-    if (typeof idbGet === "function") {
-      try {
-        const dataStok = await idbGet("stok_harian");
-        if (dataStok) {
-          cacheStokHarianPKT = dataStok;
-          return cacheStokHarianPKT;
-        }
-      } catch (_) {}
+    const dataStok = await ambilStokHarianMandiriPKT();
+    if (dataStok) {
+      cacheStokHarianPKT = dataStok;
     }
 
     return cacheStokHarianPKT;
@@ -3651,7 +3741,6 @@ window.kembaliKeMenuUtama = function () {
     const dariIDB = cariQtyDiPayloadStok(cacheStokHarianPKT, target);
     if (dariIDB !== null) return dariIDB;
 
-    // Jika belum ada master stok atau kode belum terdaftar di master, tetap 0
     return 0;
   }
 
@@ -3811,10 +3900,84 @@ window.kembaliKeMenuUtama = function () {
     if (btnPkt) btnPkt.classList.remove("active");
   };
 
-  window.simpanInputPKT = function () {
+  async function catatPktKeRiwayatDanUpload(payload) {
+    const rakSet = new Set();
+    [payload.rakBeceran, payload.rakUtuhan].forEach((sumber) => {
+      if (!sumber) return;
+      String(sumber)
+        .split(/\s*(?:\+|,|•|;|\/)\s*/)
+        .map((r) => r.trim().toUpperCase())
+        .filter((r) => r && r !== "-")
+        .forEach((r) => rakSet.add(r));
+    });
+    const gabunganRak = Array.from(rakSet).join(" + ") || "-";
+
+    const jamSekarang = new Date().toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+
+    const entryRiwayat = {
+      id: `pkt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      kode: payload.kode,
+      qty: payload.totalFisikPkt,
+      beceran: payload.qtyBeceranPkt,
+      utuhan: payload.utuhanPkt,
+      totalKarton: payload.totalKarton,
+      pengali: payload.pengali,
+      rak: gabunganRak,
+      rakBeceran: payload.rakBeceran || "",
+      rakUtuhan: payload.rakUtuhan || "",
+      tipe: "UTUHAN",
+      sumber: "PKT",
+      jam: jamSekarang,
+      uploaded: false
+    };
+
+    if (typeof window.tambahKeRiwayatInputWH3 === "function") {
+      await window.tambahKeRiwayatInputWH3(entryRiwayat);
+      return;
+    }
+
+    // Fallback jika MODUL 3C belum memuat helper tambahKeRiwayatInputWH3
+    const KEY_RIWAYAT = "stok_wh3_riwayat_input_sesi";
+    let list = [];
+    try {
+      const raw = localStorage.getItem(KEY_RIWAYAT);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) list = parsed;
+    } catch (_) {}
+
+    list.push(entryRiwayat);
+    localStorage.setItem(KEY_RIWAYAT, JSON.stringify(list));
+
+    if (typeof window.sinkronkanRiwayatInputWH3 === "function") {
+      window.sinkronkanRiwayatInputWH3();
+    } else {
+      window.dispatchEvent(
+        new CustomEvent("stok_wh3:riwayatUpdated", {
+          detail: { riwayat: list }
+        })
+      );
+    }
+  }
+
+  window.simpanInputPKT = async function () {
     const ringkasan = window.pktHitungUlang();
-    const rakBeceran = (document.getElementById("pkt-rak-beceran")?.value || "").trim().toUpperCase();
-    const rakUtuhan = (document.getElementById("pkt-rak-utuhan")?.value || "").trim().toUpperCase();
+    const rakBeceran = (document.getElementById("pkt-rak-beceran")?.value || "")
+      .trim()
+      .toUpperCase();
+    const rakUtuhan = (document.getElementById("pkt-rak-utuhan")?.value || "")
+      .trim()
+      .toUpperCase();
+
+    if (ringkasan.totalFisikPkt <= 0) {
+      if (typeof tampilToast === "function") {
+        tampilToast("Isi beceran atau hitungan karton PKT terlebih dahulu.", "peringatan");
+      }
+      return;
+    }
 
     const payload = {
       ...ringkasan,
@@ -3823,14 +3986,14 @@ window.kembaliKeMenuUtama = function () {
     };
 
     if (typeof handleSimpanPKT === "function") {
-      handleSimpanPKT(payload);
-    } else {
-      console.log("Payload PKT siap disimpan:", payload);
+      await handleSimpanPKT(payload);
     }
+
+    await catatPktKeRiwayatDanUpload(payload);
 
     if (typeof tampilToast === "function") {
       tampilToast(
-        `${payload.kode}: ${payload.totalFisikPkt} PKT (Master: ${payload.stokMaster}, Selisih: ${payload.selisihPkt >= 0 ? "+" : ""}${payload.selisihPkt})`,
+        `${payload.kode}: ${payload.totalFisikPkt} PKT tersimpan ke riwayat (Selisih: ${payload.selisihPkt >= 0 ? "+" : ""}${payload.selisihPkt})`,
         "sukses"
       );
     }
@@ -4222,7 +4385,7 @@ window.kembaliKeMenuUtama = function () {
       const raw = JSON.parse(localStorage.getItem(KEY_HASIL_CEK) || "[]");
       const arr = Array.isArray(raw) ? raw : (raw && typeof raw === "object" ? Object.values(raw) : []);
       arr.forEach((item) => {
-        if (!item || typeof item !== "object") return;
+        if (!item || typeof item !== "object" || item.uploaded === true) return;
         const kode = String(item.kode || item.KODE || item.kode_barang || "").trim().toUpperCase();
         if (kode) map.set(kode, item);
       });
@@ -4233,7 +4396,7 @@ window.kembaliKeMenuUtama = function () {
         const rawRw = JSON.parse(localStorage.getItem(KEY_RIWAYAT_SESI) || "[]");
         if (Array.isArray(rawRw)) {
           rawRw.forEach((entry) => {
-            if (!entry || typeof entry !== "object") return;
+            if (!entry || typeof entry !== "object" || entry.uploaded === true) return;
             const kode = String(entry.kode || entry.KODE || entry.kode_barang || "").trim().toUpperCase();
             if (!kode) return;
             const qty = parseAngkaReview(entry.qty ?? entry.total) ?? 0;
@@ -4272,6 +4435,7 @@ window.kembaliKeMenuUtama = function () {
       const blokQty = mapBlok.get(kode) ?? parseAngkaReview(item.blok ?? item.BLOK) ?? 0;
 
       const cek = cekMap.get(kode);
+      const sudahTerupload = Boolean(cek && cek.uploaded === true);
       const punyaCekBelumUpload = Boolean(cek && cek.uploaded !== true);
 
       const qaQty = parseAngkaReview(
@@ -4307,13 +4471,20 @@ window.kembaliKeMenuUtama = function () {
         (punyaCekBelumUpload ? cek.rak : "") || item.rak || item.RAK || ""
       ).trim().toUpperCase();
 
-      const daftarRak = Array.from(
-        new Set([rakUtuhan, rakBeceran, rakUmum].filter((r) => r && r !== "-"))
-      );
-      const rakLabel = daftarRak.length ? daftarRak.join(" • ") : "-";
+      const rakUnikSet = new Set();
+      [rakUtuhan, rakBeceran, rakUmum].forEach((sumber) => {
+        if (!sumber) return;
+        String(sumber)
+          .split(/\s*(?:\+|,|•|;|\/)\s*/)
+          .map((t) => t.trim().toUpperCase())
+          .filter((t) => t && t !== "-")
+          .forEach((t) => rakUnikSet.add(t));
+      });
+      const rakLabel = rakUnikSet.size ? Array.from(rakUnikSet).join(" + ") : "-";
 
       const sudahDiinput =
         punyaCekBelumUpload ||
+        sudahTerupload ||
         total > 0 ||
         beceran > 0 ||
         utuhan > 0 ||
@@ -4334,6 +4505,7 @@ window.kembaliKeMenuUtama = function () {
         selisih,
         rakLabel,
         sudahDiinput,
+        sudahTerupload,
         menungguUpload: punyaCekBelumUpload
       });
     });
@@ -4359,6 +4531,7 @@ window.kembaliKeMenuUtama = function () {
         selisih: total,
         rakLabel,
         sudahDiinput: true,
+        sudahTerupload: false,
         menungguUpload: true
       });
     });
@@ -4454,6 +4627,8 @@ window.kembaliKeMenuUtama = function () {
       .map((row) => {
         const isSesuai = row.sudahDiinput && row.selisih === 0;
         const isSelisih = row.selisih !== 0;
+        const masihMenungguUpload = Boolean(row.menungguUpload) && !row.sudahTerupload;
+        const sudahMasukStok = Boolean(row.sudahDiinput) && !masihMenungguUpload;
 
         let badgeText = "BELUM INPUT";
         let badgeBg = "#f1f5f9";
@@ -4472,6 +4647,13 @@ window.kembaliKeMenuUtama = function () {
           selisihColor = "#1d4ed8";
         }
 
+        let statusUploadHtml = "";
+        if (masihMenungguUpload) {
+          statusUploadHtml = ` <span style="font-size:10px;font-weight:700;color:#ea580c;">• ANTRI UPLOAD</span>`;
+        } else if (sudahMasukStok) {
+          statusUploadHtml = ` <span style="font-size:10px;font-weight:700;color:#0f766e;">• SUDAH MASUK STOK</span>`;
+        }
+
         const selisihFormatted = `${row.selisih > 0 ? "+" : ""}${formatAngkaReview(row.selisih)}`;
         const blokLabel = row.blokQty > 0 ? formatAngkaReview(row.blokQty) : "-";
         const qaLabel = row.qaQty > 0 ? formatAngkaReview(row.qaQty) : "-";
@@ -4481,7 +4663,7 @@ window.kembaliKeMenuUtama = function () {
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
               <div>
                 <div style="font-size:12px;font-weight:800;color:#0f172a;">
-                  ${row.kode}${row.menungguUpload ? ` <span style="font-size:10px;font-weight:700;color:#ea580c;">• ANTUNGGU UPLOAD</span>` : ""}
+                  ${row.kode}${statusUploadHtml}
                 </div>
                 ${row.nama ? `<div style="font-size:11px;color:#475569;margin-top:1px;">${row.nama}</div>` : ""}
               </div>
@@ -4512,7 +4694,7 @@ window.kembaliKeMenuUtama = function () {
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:#64748b;padding:0 2px;flex-wrap:wrap;">
               <span>
                 Info Blok: <b style="color:${row.blokQty > 0 ? "#0f766e" : "#64748b"};">${blokLabel}</b>
-                • Info QA: <b style="color:${row.qaQty > 0 ? "#7c3aed" : "#64748b"};">${qaLabel}</b>
+- Info QA: <b style="color:${row.qaQty > 0 ? "#7c3aed" : "#64748b"};">${qaLabel}</b>
               </span>
               <span>Beceran: <b>${formatAngkaReview(row.beceran)}</b> • Utuhan: <b>${formatAngkaReview(row.utuhan)}</b></span>
             </div>
@@ -4534,9 +4716,7 @@ window.kembaliKeMenuUtama = function () {
   ["stok_wh3:masterStokDownloaded", "stok_wh3:masterStokCleared", "stok_wh3:riwayatUpdated", "stok_wh3:hasilCekUploadedToMaster"].forEach(
     (evtName) => {
       window.addEventListener(evtName, () => {
-        if (getPanelReview()?.classList.contains("active")) {
-          window.renderReviewWH3();
-        }
+        window.renderReviewWH3();
       });
     }
   );
@@ -4723,7 +4903,7 @@ window.kembaliKeMenuUtama = function () {
       const raw = JSON.parse(localStorage.getItem(KEY_HASIL_CEK) || "[]");
       const arr = Array.isArray(raw) ? raw : (raw && typeof raw === "object" ? Object.values(raw) : []);
       arr.forEach((item) => {
-        if (!item || typeof item !== "object") return;
+        if (!item || typeof item !== "object" || item.uploaded === true) return;
         const kode = String(item.kode || item.KODE || item.kode_barang || "").trim().toUpperCase();
         if (kode) map.set(kode, item);
       });
@@ -4734,7 +4914,7 @@ window.kembaliKeMenuUtama = function () {
         const rawRw = JSON.parse(localStorage.getItem(KEY_RIWAYAT_SESI) || "[]");
         if (Array.isArray(rawRw)) {
           rawRw.forEach((entry) => {
-            if (!entry || typeof entry !== "object") return;
+            if (!entry || typeof entry !== "object" || entry.uploaded === true) return;
             const kode = String(entry.kode || entry.KODE || entry.kode_barang || "").trim().toUpperCase();
             if (!kode) return;
             const qty = parseAngkaSelisih(entry.qty ?? entry.total) ?? 0;
@@ -4897,10 +5077,16 @@ window.kembaliKeMenuUtama = function () {
         (punyaCekBelumUpload ? cek.rak : "") || item.rak || item.RAK || ""
       ).trim().toUpperCase();
 
-      const daftarRak = Array.from(
-        new Set([rakUtuhan, rakBeceran, rakUmum].filter((r) => r && r !== "-"))
-      );
-      const rakLabel = daftarRak.length ? daftarRak.join(" • ") : "-";
+      const rakUnikSet = new Set();
+      [rakUtuhan, rakBeceran, rakUmum].forEach((sumber) => {
+        if (!sumber) return;
+        String(sumber)
+          .split(/\s*(?:\+|,|•|;|\/)\s*/)
+          .map((t) => t.trim().toUpperCase())
+          .filter((t) => t && t !== "-")
+          .forEach((t) => rakUnikSet.add(t));
+      });
+      const rakLabel = rakUnikSet.size ? Array.from(rakUnikSet).join(" + ") : "-";
 
       daftar.push({
         kode,
