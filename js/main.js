@@ -705,8 +705,10 @@ window.bukaModalAkunAdmin = function() {
             .then(snapshot => {
                 if (snapshot.exists()) {
                     const data = snapshot.val();
-                    document.getElementById('input-admin-user').value = data.username || '';
-                    document.getElementById('input-admin-pass').value = data.password || '';
+                    const userInput = document.getElementById('input-admin-user');
+                    const passInput = document.getElementById('input-admin-pass');
+                    if (userInput) userInput.value = data.username || '';
+                    if (passInput) passInput.value = data.password || '';
                 }
             })
             .catch(err => {
@@ -724,8 +726,8 @@ window.tutupModalAkunAdmin = function() {
 
 // Simpan Kredensial Admin ke RTDB (Menggunakan .update atau path spesifik agar aman)
 window.simpanKredensialAdminRTDB = function() {
-    const userBaru = document.getElementById('input-admin-user').value.trim();
-    const passBaru = document.getElementById('input-admin-pass').value.trim();
+    const userBaru = String(document.getElementById('input-admin-user')?.value || '').trim();
+    const passBaru = String(document.getElementById('input-admin-pass')?.value || '').trim();
 
     if (!userBaru || !passBaru) {
         if (typeof miuiAlert === 'function') {
@@ -768,10 +770,15 @@ function blokirAutofillNonAdmin(root = document) {
         const isInsideAdminModal = Boolean(el.closest('#modal-admin-lock'));
         const isAdminCredential = isInsideAdminModal && (el.id === 'admin-user' || el.id === 'admin-pass');
 
-        // Izinkan autofill kredensial HANYA pada #admin-user dan #admin-pass di dalam #modal-admin-lock
+        // Cegah autofill asinkron menimpa input kredensial admin saat diketik manual
         if (isAdminCredential) {
-            if (el.id === 'admin-user') el.setAttribute('autocomplete', 'username');
-            if (el.id === 'admin-pass') el.setAttribute('autocomplete', 'current-password');
+            if (!el.dataset.adminAutofillGuarded) {
+                el.dataset.adminAutofillGuarded = "1";
+                el.setAttribute('autocomplete', 'off');
+                el.setAttribute('autocorrect', 'off');
+                el.setAttribute('autocapitalize', 'off');
+                el.setAttribute('spellcheck', 'false');
+            }
             return;
         }
 
@@ -781,7 +788,7 @@ function blokirAutofillNonAdmin(root = document) {
         }
 
         // Untuk semua input di luar modal admin, cegah autofill & pengelola sandi
-        el.setAttribute('autocomplete', 'new-password'); // lebih kuat meredam password manager dibanding "off" di beberapa browser
+        el.setAttribute('autocomplete', 'new-password');
         el.setAttribute('autocorrect', 'off');
         el.setAttribute('autocapitalize', 'off');
         el.setAttribute('spellcheck', 'false');
@@ -837,12 +844,17 @@ function requestAksesAplikasi(appId) {
             if (modal) {
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
+
+                const userEl = document.getElementById('admin-user');
+                const passEl = document.getElementById('admin-pass');
+                if (userEl) userEl.value = "";
+                if (passEl) passEl.value = "";
+
                 if (typeof blokirAutofillNonAdmin === 'function') {
                     blokirAutofillNonAdmin(modal);
                 }
-                const userEl = document.getElementById('admin-user');
-                const passEl = document.getElementById('admin-pass');
-                if (userEl && !userEl.value.trim()) {
+
+                if (userEl) {
                     userEl.focus();
                 } else if (passEl) {
                     passEl.focus();
@@ -856,8 +868,11 @@ function requestAksesAplikasi(appId) {
 }
 
 function cekLoginAdmin() {
-    const uInput = document.getElementById('admin-user').value.trim();
-    const pInput = document.getElementById('admin-pass').value.trim();
+    const userEl = document.getElementById('admin-user');
+    const passEl = document.getElementById('admin-pass');
+
+    const uInput = userEl ? String(userEl.value || '').trim() : '';
+    const pInput = passEl ? String(passEl.value || '').trim() : '';
 
     if (!uInput || !pInput) {
         if (typeof miuiAlert === 'function') {
@@ -867,6 +882,8 @@ function cekLoginAdmin() {
         }
         return;
     }
+
+    const targetApp = pendingTargetApp;
 
     // Ambil data kredensial admin dari Firebase RTDB (auth/admin)
     firebase.database().ref('auth/admin').once('value')
@@ -878,22 +895,21 @@ function cekLoginAdmin() {
                 return;
             }
 
-            const adminData = snapshot.val();
-            const validUser = adminData.username;
-            const validPass = adminData.password;
+            const adminData = snapshot.val() || {};
+            const validUser = String(adminData.username ?? '').trim();
+            const validPass = String(adminData.password ?? '').trim();
 
             if (uInput === validUser && pInput === validPass) {
                 // Berhasil Login - Tandai khusus untuk modul/app target yang sedang dibuka saja
-                if (pendingTargetApp) {
-                    sessionStorage.setItem(`admin_logged_${pendingTargetApp}`, 'true');
+                if (targetApp) {
+                    sessionStorage.setItem(`admin_logged_${targetApp}`, 'true');
                 }
                 
                 closeModalAdmin();
-                bukaAplikasi(pendingTargetApp);
-                
-                // Reset input form
-                document.getElementById('admin-user').value = "";
-                document.getElementById('admin-pass').value = "";
+                if (targetApp) {
+                    bukaAplikasi(targetApp);
+                }
+                pendingTargetApp = "";
             } else {
                 // Gagal Login
                 if (typeof miuiAlert === 'function') {
