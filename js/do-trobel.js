@@ -1,40 +1,79 @@
 // js/dotrobel.js
 console.log("Modul DO Trobel dimuat.");
 
-// Inisialisasi utama modul DO Trobel
+// Inisialisasi utama modul DO Trobel, Salah Muat & Klaim
 window.initDoTrobel = function() {
     console.log("Inisialisasi DO Trobel dijalankan.");
-    
-    // Set tanggal default hari ini pada input tanggal form Trobel & Klaim
+
+    // Set tanggal default hari ini pada input tanggal form Salah Muat, Penyiapan, Trobel & Klaim
     const tglHariIni = new Date().toISOString().split('T')[0];
-    
+
+    const elTglSalahMuat = document.getElementById('salahmuat-tgl-do');
+    const elTglSalahSiap = document.getElementById('salahsiap-tgl');
     const elTglDoTrobel = document.getElementById('trobel-tgl-do');
     const elTglProsesTrobel = document.getElementById('trobel-tgl-proses');
     const elTglDoKlaim = document.getElementById('klaim-tgl-do');
 
+    if (elTglSalahMuat && !elTglSalahMuat.value) elTglSalahMuat.value = tglHariIni;
+    if (elTglSalahSiap && !elTglSalahSiap.value) elTglSalahSiap.value = tglHariIni;
     if (elTglDoTrobel && !elTglDoTrobel.value) elTglDoTrobel.value = tglHariIni;
     if (elTglProsesTrobel && !elTglProsesTrobel.value) elTglProsesTrobel.value = tglHariIni;
     if (elTglDoKlaim && !elTglDoKlaim.value) elTglDoKlaim.value = tglHariIni;
+
+    // Sinkronkan posisi slider utama & sub-slider Salah Muat tanpa animasi geser saat awal buka
+    const sliderUtama = document.getElementById('slider-content-do-trobel');
+    const checkedUtama = document.querySelector('input[name="rb-do-trobel"]:checked');
+    const modeAwal = checkedUtama ? checkedUtama.value : 'SALAH_MUAT';
+
+    if (sliderUtama && typeof window.gantiModulDoTrobel === 'function') {
+        const prevTransition = sliderUtama.style.transition;
+        sliderUtama.style.transition = 'none';
+        window.gantiModulDoTrobel(modeAwal);
+        void sliderUtama.offsetWidth;
+        requestAnimationFrame(() => {
+            sliderUtama.style.transition = prevTransition || '';
+        });
+    }
+
+    const sliderSub = document.getElementById('slider-sub-salah-muat');
+    const checkedSub = document.querySelector('input[name="rb-sub-salah-muat"]:checked');
+    const modeSubAwal = checkedSub ? checkedSub.value : 'SALAH_MUAT';
+
+    if (sliderSub && typeof window.gantiSubModulSalahMuat === 'function') {
+        const prevSubTransition = sliderSub.style.transition;
+        sliderSub.style.transition = 'none';
+        window.gantiSubModulSalahMuat(modeSubAwal);
+        void sliderSub.offsetWidth;
+        requestAnimationFrame(() => {
+            sliderSub.style.transition = prevSubTransition || '';
+        });
+    }
 
     // Panggil pemuat master data
     loadMasterTujuanTrobel();
     muatMasterBarangTrobel();
     loadMasterTujuanKlaim();
-    
+
+    // Render seluruh riwayat (Salah Muat, Salah Penyiapan, Trobel, Klaim)
+    if (typeof renderRiwayatSalahMuat === 'function') renderRiwayatSalahMuat();
+    if (typeof renderRiwayatSalahPenyiapan === 'function') renderRiwayatSalahPenyiapan();
     renderRiwayatTrobel();
     renderRiwayatKlaim();
 };
 
-// Fungsi Kontrol Slider antara Trobel dan Klaim
+// Fungsi Kontrol Slider antara Salah Muat, Trobel, dan Klaim
 window.gantiModulDoTrobel = function(mode) {
     const slider = document.getElementById('slider-content-do-trobel');
     if (!slider) return;
 
-    if (mode === 'TROBEL') {
+    if (mode === 'SALAH_MUAT') {
         slider.style.transform = 'translateX(0%)';
+        console.log("Mode: SALAH MUAT");
+    } else if (mode === 'TROBEL') {
+        slider.style.transform = 'translateX(-33.3333%)';
         console.log("Mode: DO TROBEL");
     } else if (mode === 'KLAIM') {
-        slider.style.transform = 'translateX(-50%)';
+        slider.style.transform = 'translateX(-66.6667%)';
         console.log("Mode: KLAIM");
     }
 };
@@ -2982,3 +3021,549 @@ window.cetakLaporanBuktiCctv = function(klaimId, kodeDipilih = '') {
         notifyKlaim('Pop-up diblokir oleh browser! Izinkan pop-up untuk mencetak laporan.');
     }
 };
+
+
+
+
+// ==========================================
+// MODUL SALAH MUAT & SALAH PENYIAPAN
+// Struktur RTDB:
+//   salah_muat/salah_muat/<YYYY_MM_DD_TUJUAN_TIMESTAMP_KODE>
+//   salah_muat/salah_penyiapan/<YYYY_MM_DD_TUJUAN_TIMESTAMP_KODE>
+// ==========================================
+let listSalahMuatTemp = [];
+let listSalahSiapTemp = [];
+let cacheRiwayatSalahMuat = {};
+let cacheRiwayatSalahSiap = {};
+
+function getRtdbInstanceSalahMuat() {
+    if (window.rtdb) return window.rtdb;
+    if (typeof firebase !== 'undefined' && firebase.database) return firebase.database();
+    return null;
+}
+
+function getSalahMuatDbRef() {
+    const db = getRtdbInstanceSalahMuat();
+    return db ? db.ref('salah_muat/salah_muat') : null;
+}
+
+function getSalahSiapDbRef() {
+    const db = getRtdbInstanceSalahMuat();
+    return db ? db.ref('salah_muat/salah_penyiapan') : null;
+}
+
+function buatIdSalahSeragam(tgl, tujuan, timestamp, kodeBarang) {
+    const cleanTgl = (tgl || '').replace(/[^a-zA-Z0-9]/g, '_');
+    const cleanTujuan = (tujuan || '').replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
+    const cleanKode = (kodeBarang || '').replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
+    return `${cleanTgl}_${cleanTujuan}_${timestamp}_${cleanKode}`;
+}
+
+// Autofill nama barang pada form SALAH MUAT (logika sama dengan DO Trobel)
+window.handlePilihKodeBarangSalahMuat = function(kodeInput) {
+    const displayNama = document.getElementById('salahmuat-nama-barang-display');
+    const cleanKode = (kodeInput || '').trim().toUpperCase();
+    if (displayNama) {
+        displayNama.textContent = masterBarangCacheTrobel[cleanKode] ? `[ ${masterBarangCacheTrobel[cleanKode]} ]` : '';
+        displayNama.title = masterBarangCacheTrobel[cleanKode] || '';
+    }
+};
+
+// Autofill nama barang pada form SALAH PENYIAPAN (logika sama dengan DO Trobel)
+window.handlePilihKodeBarangSalahSiap = function(kodeInput) {
+    const displayNama = document.getElementById('salahsiap-nama-barang-display');
+    const cleanKode = (kodeInput || '').trim().toUpperCase();
+    if (displayNama) {
+        displayNama.textContent = masterBarangCacheTrobel[cleanKode] ? `[ ${masterBarangCacheTrobel[cleanKode]} ]` : '';
+        displayNama.title = masterBarangCacheTrobel[cleanKode] || '';
+    }
+};
+
+// --- PANEL KIRI: SALAH MUAT ---
+window.tambahItemSalahMuatKeList = function() {
+    const inputKode = document.getElementById('salahmuat-kode');
+    const inputQtyDo = document.getElementById('salahmuat-qty-do');
+    const inputQtyKurang = document.getElementById('salahmuat-qty');
+    const displayNama = document.getElementById('salahmuat-nama-barang-display');
+
+    const kode = (inputKode?.value || '').trim().toUpperCase();
+    const qtyDo = parseInt(inputQtyDo?.value || '0', 10) || 0;
+    const qtyKurang = parseInt(inputQtyKurang?.value || '0', 10) || 0;
+    const namaBarang = displayNama?.textContent
+        ? displayNama.textContent.replace(/^\[|\]$/g, '').trim()
+        : (masterBarangCacheTrobel[kode] || '');
+
+    if (!kode) {
+        notifyKlaim('Silakan pilih atau ketik Kode Barang terlebih dahulu!');
+        inputKode?.focus();
+        return;
+    }
+    if (qtyDo <= 0 && qtyKurang <= 0) {
+        notifyKlaim('Isi Qty DO atau Qty Kurang minimal salah satu lebih dari 0!');
+        inputQtyKurang?.focus();
+        return;
+    }
+
+    listSalahMuatTemp.push({
+        kode,
+        nama: namaBarang,
+        qty_do: qtyDo,
+        qty_kurang: qtyKurang,
+        qty: qtyKurang
+    });
+
+    if (inputKode) inputKode.value = '';
+    if (inputQtyDo) inputQtyDo.value = '';
+    if (inputQtyKurang) inputQtyKurang.value = '';
+    if (displayNama) {
+        displayNama.textContent = '';
+        displayNama.title = '';
+    }
+    inputKode?.focus();
+
+    renderListSalahMuatTemp();
+};
+
+window.hapusItemSalahMuatTemp = function(index) {
+    listSalahMuatTemp.splice(index, 1);
+    renderListSalahMuatTemp();
+};
+
+function renderListSalahMuatTemp() {
+    const container = document.getElementById('container-list-item-salah-muat');
+    if (!container) return;
+
+    if (!listSalahMuatTemp.length) {
+        container.innerHTML = `<div class="text-slate-400 italic text-center py-1">Belum ada item ditambahkan</div>`;
+        return;
+    }
+
+    container.innerHTML = listSalahMuatTemp.map((item, idx) => {
+        const qDo = Number(item.qty_do) || 0;
+        const qKurang = Number(item.qty_kurang ?? item.qty) || 0;
+        return `
+            <div class="flex justify-between items-center bg-orange-50/80 p-1.5 rounded border border-orange-200">
+                <div class="truncate pr-2">
+                    <span class="font-bold text-slate-800">${escapeHtmlCctv(item.kode)}</span>
+                    <span class="text-slate-500 text-[10px]">${item.nama ? '- ' + escapeHtmlCctv(item.nama) : ''}</span>
+                    <span class="ml-2 px-1.5 py-0.5 bg-slate-200 text-slate-800 rounded font-black text-[9px]">DO: ${qDo}</span>
+                    <span class="ml-1 px-1.5 py-0.5 bg-orange-200 text-orange-800 rounded font-black text-[9px]">Kurang: ${qKurang}</span>
+                </div>
+                <button type="button" onclick="hapusItemSalahMuatTemp(${idx})" class="px-2 py-0.5 bg-red-100 hover:bg-red-200 text-red-600 rounded font-black text-[10px]">
+                    Hapus
+                </button>
+            </div>
+        `;
+    }).join('');
+}
+
+window.simpanSalahMuat = async function() {
+    const tglDo = document.getElementById('salahmuat-tgl-do')?.value || '';
+    const noDn = (document.getElementById('salahmuat-no-dn')?.value || '').trim().toUpperCase();
+    const tujuan = (document.getElementById('salahmuat-tujuan')?.value || '').trim().toUpperCase();
+    const keterangan = (document.getElementById('salahmuat-keterangan')?.value || '').trim().toUpperCase();
+    const checker = (document.getElementById('salahmuat-checker')?.value || '').trim().toUpperCase();
+
+    if (!tglDo || !noDn || !tujuan) {
+        notifyKlaim('Tanggal DO, No. DO/DN, dan Tujuan wajib diisi!');
+        return;
+    }
+
+    const inputKodeVal = (document.getElementById('salahmuat-kode')?.value || '').trim().toUpperCase();
+    const inputQtyDoVal = parseInt(document.getElementById('salahmuat-qty-do')?.value || '0', 10) || 0;
+    const inputQtyKurangVal = parseInt(document.getElementById('salahmuat-qty')?.value || '0', 10) || 0;
+
+    if (listSalahMuatTemp.length === 0 && inputKodeVal && (inputQtyDoVal > 0 || inputQtyKurangVal > 0)) {
+        const displayNama = document.getElementById('salahmuat-nama-barang-display');
+        const namaBrg = displayNama?.textContent
+            ? displayNama.textContent.replace(/^\[|\]$/g, '').trim()
+            : (masterBarangCacheTrobel[inputKodeVal] || '');
+        listSalahMuatTemp.push({
+            kode: inputKodeVal,
+            nama: namaBrg,
+            qty_do: inputQtyDoVal,
+            qty_kurang: inputQtyKurangVal,
+            qty: inputQtyKurangVal
+        });
+    }
+
+    if (listSalahMuatTemp.length === 0) {
+        notifyKlaim('Tambahkan minimal 1 item barang salah muat (Qty DO atau Qty Kurang)!');
+        document.getElementById('salahmuat-kode')?.focus();
+        return;
+    }
+
+    const dbRef = getSalahMuatDbRef();
+    if (!dbRef) {
+        notifyKlaim('Koneksi Database Firebase belum siap!');
+        return;
+    }
+
+    try {
+        const timestamp = Date.now();
+
+        for (const item of listSalahMuatTemp) {
+            const customId = buatIdSalahSeragam(tglDo, tujuan, timestamp, item.kode);
+            const qDo = Number(item.qty_do) || 0;
+            const qKurang = Number(item.qty_kurang ?? item.qty) || 0;
+
+            await dbRef.child(customId).set({
+                id_unik: customId,
+                tgl_do: tglDo,
+                no_dn: noDn,
+                tujuan: tujuan,
+                keterangan: keterangan,
+                checker: checker,
+                kode_barang: item.kode,
+                nama_barang: item.nama,
+                qty_do: qDo,
+                qty_kurang: qKurang,
+                qty: qKurang,
+                timestamp: timestamp
+            });
+        }
+
+        notifyKlaim('Data Salah Muat berhasil disimpan!');
+
+        listSalahMuatTemp = [];
+        renderListSalahMuatTemp();
+        if (document.getElementById('salahmuat-kode')) document.getElementById('salahmuat-kode').value = '';
+        if (document.getElementById('salahmuat-qty-do')) document.getElementById('salahmuat-qty-do').value = '';
+        if (document.getElementById('salahmuat-qty')) document.getElementById('salahmuat-qty').value = '';
+        if (document.getElementById('salahmuat-nama-barang-display')) {
+            document.getElementById('salahmuat-nama-barang-display').textContent = '';
+            document.getElementById('salahmuat-nama-barang-display').title = '';
+        }
+        if (document.getElementById('salahmuat-no-dn')) document.getElementById('salahmuat-no-dn').value = '';
+        if (document.getElementById('salahmuat-tujuan')) document.getElementById('salahmuat-tujuan').value = '';
+        if (document.getElementById('salahmuat-keterangan')) document.getElementById('salahmuat-keterangan').value = '';
+        if (document.getElementById('salahmuat-checker')) document.getElementById('salahmuat-checker').value = '';
+        if (document.getElementById('salahmuat-tgl-do')) {
+            document.getElementById('salahmuat-tgl-do').value = new Date().toISOString().split('T')[0];
+        }
+
+        renderRiwayatSalahMuat();
+    } catch (e) {
+        console.error('Gagal menyimpan data Salah Muat:', e);
+        notifyKlaim('Terjadi kesalahan saat menyimpan data Salah Muat.');
+    }
+};
+
+window.resetFilterRiwayatSalahMuat = function() {
+    const elTgl = document.getElementById('filter-salahmuat-tgl');
+    const elCari = document.getElementById('filter-salahmuat-cari');
+    if (elTgl) elTgl.value = '';
+    if (elCari) elCari.value = '';
+    renderTabelRiwayatSalahMuatTersaring();
+};
+
+function renderTabelRiwayatSalahMuatTersaring() {
+    const tbody = document.getElementById('tabel-riwayat-salah-muat-body');
+    if (!tbody) return;
+
+    const data = cacheRiwayatSalahMuat || {};
+    const keys = Object.keys(data);
+
+    if (!keys.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="p-3 text-center text-slate-400 italic">Belum ada catatan salah muat tersimpan.</td></tr>`;
+        return;
+    }
+
+    const tglDipilih = (document.getElementById('filter-salahmuat-tgl')?.value || '').trim();
+    const kataKunci = (document.getElementById('filter-salahmuat-cari')?.value || '').trim().toLowerCase();
+
+    const list = keys
+        .map(key => ({ id: key, ...data[key] }))
+        .filter(it => {
+            if (tglDipilih && (it.tgl_do || '').trim() !== tglDipilih) return false;
+            if (kataKunci) {
+                const sumber = `${it.tujuan || ''} ${it.no_dn || ''} ${it.checker || ''} ${it.kode_barang || ''}`.toLowerCase();
+                if (!sumber.includes(kataKunci)) return false;
+            }
+            return true;
+        })
+        .sort((a, b) => {
+            const tglA = parseTglDoKeAngka(a.tgl_do);
+            const tglB = parseTglDoKeAngka(b.tgl_do);
+            if (tglB !== tglA) return tglB - tglA;
+            return (b.timestamp || 0) - (a.timestamp || 0);
+        });
+
+    if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="p-3 text-center text-slate-400 italic">Data salah muat tidak ditemukan sesuai pencarian.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = list.map((item, idx) => {
+        const tglFormatted = item.tgl_do ? item.tgl_do.split('-').reverse().join('/') : '-';
+        const qDo = Number(item.qty_do) || 0;
+        const qKurang = Number(item.qty_kurang ?? item.qty) || 0;
+
+        return `
+            <tr class="hover:bg-orange-50/50 transition border-b">
+                <td class="p-2 border text-center font-bold text-slate-600">${idx + 1}</td>
+                <td class="p-2 border text-center font-semibold text-slate-800">${tglFormatted}</td>
+                <td class="p-2 border font-bold text-orange-600">${escapeHtmlCctv(item.no_dn || '-')}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.tujuan || '-')}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.kode_barang || '-')}</td>
+                <td class="p-2 border text-center font-bold text-slate-800">${qDo}</td>
+                <td class="p-2 border text-center font-black text-orange-700">${qKurang}</td>
+                <td class="p-2 border font-semibold text-slate-700">${escapeHtmlCctv(item.keterangan || '-')}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.checker || '-')}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function renderRiwayatSalahMuat() {
+    const tbody = document.getElementById('tabel-riwayat-salah-muat-body');
+    if (!tbody) return;
+
+    const dbRef = getSalahMuatDbRef();
+    if (!dbRef) {
+        tbody.innerHTML = `<tr><td colspan="9" class="p-3 text-center text-slate-400 italic">Koneksi database belum siap.</td></tr>`;
+        return;
+    }
+
+    dbRef.off('value');
+    dbRef.on('value', (snapshot) => {
+        cacheRiwayatSalahMuat = snapshot.val() || {};
+        renderTabelRiwayatSalahMuatTersaring();
+    });
+}
+
+// --- PANEL KANAN: SALAH PENYIAPAN ---
+window.tambahItemSalahSiapKeList = function() {
+    const inputKode = document.getElementById('salahsiap-kode');
+    const inputPlus = document.getElementById('salahsiap-qty-plus');
+    const inputMinus = document.getElementById('salahsiap-qty-minus');
+    const displayNama = document.getElementById('salahsiap-nama-barang-display');
+
+    const kode = (inputKode?.value || '').trim().toUpperCase();
+    const qtyPlus = parseInt(inputPlus?.value || '0', 10) || 0;
+    const qtyMinus = parseInt(inputMinus?.value || '0', 10) || 0;
+    const namaBarang = displayNama?.textContent
+        ? displayNama.textContent.replace(/^\[|\]$/g, '').trim()
+        : (masterBarangCacheTrobel[kode] || '');
+
+    if (!kode) {
+        notifyKlaim('Silakan pilih atau ketik Kode Barang terlebih dahulu!');
+        inputKode?.focus();
+        return;
+    }
+    if (qtyPlus <= 0 && qtyMinus <= 0) {
+        notifyKlaim('Isi Qty + (kelebihan) atau Qty - (kekurangan) minimal salah satu lebih dari 0!');
+        inputPlus?.focus();
+        return;
+    }
+
+    listSalahSiapTemp.push({
+        kode,
+        nama: namaBarang,
+        qty_plus: qtyPlus,
+        qty_minus: qtyMinus
+    });
+
+    if (inputKode) inputKode.value = '';
+    if (inputPlus) inputPlus.value = '';
+    if (inputMinus) inputMinus.value = '';
+    if (displayNama) {
+        displayNama.textContent = '';
+        displayNama.title = '';
+    }
+    inputKode?.focus();
+
+    renderListSalahSiapTemp();
+};
+
+window.hapusItemSalahSiapTemp = function(index) {
+    listSalahSiapTemp.splice(index, 1);
+    renderListSalahSiapTemp();
+};
+
+function renderListSalahSiapTemp() {
+    const container = document.getElementById('container-list-item-salah-siap');
+    if (!container) return;
+
+    if (!listSalahSiapTemp.length) {
+        container.innerHTML = `<div class="text-slate-400 italic text-center py-1">Belum ada item ditambahkan</div>`;
+        return;
+    }
+
+    container.innerHTML = listSalahSiapTemp.map((item, idx) => `
+        <div class="flex justify-between items-center bg-orange-50/80 p-1.5 rounded border border-orange-200">
+            <div class="truncate pr-2">
+                <span class="font-bold text-slate-800">${escapeHtmlCctv(item.kode)}</span>
+                <span class="text-slate-500 text-[10px]">${item.nama ? '- ' + escapeHtmlCctv(item.nama) : ''}</span>
+                <span class="ml-2 px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-black text-[9px]">+${item.qty_plus || 0}</span>
+                <span class="ml-1 px-1.5 py-0.5 bg-red-100 text-red-800 rounded font-black text-[9px]">-${item.qty_minus || 0}</span>
+            </div>
+            <button type="button" onclick="hapusItemSalahSiapTemp(${idx})" class="px-2 py-0.5 bg-red-100 hover:bg-red-200 text-red-600 rounded font-black text-[10px]">
+                Hapus
+            </button>
+        </div>
+    `).join('');
+}
+
+window.simpanSalahPenyiapan = async function() {
+    const tglSiap = document.getElementById('salahsiap-tgl')?.value || '';
+    const picShift = (document.getElementById('salahsiap-pic-shift')?.value || '').trim().toUpperCase();
+    const tujuan = (document.getElementById('salahsiap-tujuan')?.value || '').trim().toUpperCase();
+
+    if (!tglSiap || !tujuan) {
+        notifyKlaim('Tanggal Penyiapan dan Tujuan wajib diisi!');
+        return;
+    }
+
+    const inputKodeVal = (document.getElementById('salahsiap-kode')?.value || '').trim().toUpperCase();
+    const plusVal = parseInt(document.getElementById('salahsiap-qty-plus')?.value || '0', 10) || 0;
+    const minusVal = parseInt(document.getElementById('salahsiap-qty-minus')?.value || '0', 10) || 0;
+
+    if (listSalahSiapTemp.length === 0 && inputKodeVal && (plusVal > 0 || minusVal > 0)) {
+        const displayNama = document.getElementById('salahsiap-nama-barang-display');
+        const namaBrg = displayNama?.textContent
+            ? displayNama.textContent.replace(/^\[|\]$/g, '').trim()
+            : (masterBarangCacheTrobel[inputKodeVal] || '');
+        listSalahSiapTemp.push({
+            kode: inputKodeVal,
+            nama: namaBrg,
+            qty_plus: plusVal,
+            qty_minus: minusVal
+        });
+    }
+
+    if (listSalahSiapTemp.length === 0) {
+        notifyKlaim('Tambahkan minimal 1 item barang salah penyiapan (Qty + atau Qty -)! ');
+        document.getElementById('salahsiap-kode')?.focus();
+        return;
+    }
+
+    const dbRef = getSalahSiapDbRef();
+    if (!dbRef) {
+        notifyKlaim('Koneksi Database Firebase belum siap!');
+        return;
+    }
+
+    try {
+        const timestamp = Date.now();
+
+        for (const item of listSalahSiapTemp) {
+            const customId = buatIdSalahSeragam(tglSiap, tujuan, timestamp, item.kode);
+
+            await dbRef.child(customId).set({
+                id_unik: customId,
+                tgl_penyiapan: tglSiap,
+                pic_shift: picShift,
+                tujuan: tujuan,
+                kode_barang: item.kode,
+                nama_barang: item.nama,
+                qty_plus: Number(item.qty_plus) || 0,
+                qty_minus: Number(item.qty_minus) || 0,
+                timestamp: timestamp
+            });
+        }
+
+        notifyKlaim('Data Salah Penyiapan berhasil disimpan!');
+
+        listSalahSiapTemp = [];
+        renderListSalahSiapTemp();
+        if (document.getElementById('salahsiap-kode')) document.getElementById('salahsiap-kode').value = '';
+        if (document.getElementById('salahsiap-qty-plus')) document.getElementById('salahsiap-qty-plus').value = '';
+        if (document.getElementById('salahsiap-qty-minus')) document.getElementById('salahsiap-qty-minus').value = '';
+        if (document.getElementById('salahsiap-nama-barang-display')) {
+            document.getElementById('salahsiap-nama-barang-display').textContent = '';
+            document.getElementById('salahsiap-nama-barang-display').title = '';
+        }
+        if (document.getElementById('salahsiap-pic-shift')) document.getElementById('salahsiap-pic-shift').value = '';
+        if (document.getElementById('salahsiap-tujuan')) document.getElementById('salahsiap-tujuan').value = '';
+        if (document.getElementById('salahsiap-tgl')) {
+            document.getElementById('salahsiap-tgl').value = new Date().toISOString().split('T')[0];
+        }
+
+        renderRiwayatSalahPenyiapan();
+    } catch (e) {
+        console.error('Gagal menyimpan data Salah Penyiapan:', e);
+        notifyKlaim('Terjadi kesalahan saat menyimpan data Salah Penyiapan.');
+    }
+};
+
+window.resetFilterRiwayatSalahSiap = function() {
+    const elTgl = document.getElementById('filter-salahsiap-tgl');
+    const elCari = document.getElementById('filter-salahsiap-cari');
+    if (elTgl) elTgl.value = '';
+    if (elCari) elCari.value = '';
+    renderTabelRiwayatSalahSiapTersaring();
+};
+
+function renderTabelRiwayatSalahSiapTersaring() {
+    const tbody = document.getElementById('tabel-riwayat-salah-siap-body');
+    if (!tbody) return;
+
+    const data = cacheRiwayatSalahSiap || {};
+    const keys = Object.keys(data);
+
+    if (!keys.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-slate-400 italic">Belum ada catatan salah penyiapan tersimpan.</td></tr>`;
+        return;
+    }
+
+    const tglDipilih = (document.getElementById('filter-salahsiap-tgl')?.value || '').trim();
+    const kataKunci = (document.getElementById('filter-salahsiap-cari')?.value || '').trim().toLowerCase();
+
+    const list = keys
+        .map(key => ({ id: key, ...data[key] }))
+        .filter(it => {
+            if (tglDipilih && (it.tgl_penyiapan || '').trim() !== tglDipilih) return false;
+            if (kataKunci) {
+                const sumber = `${it.tujuan || ''} ${it.pic_shift || ''} ${it.kode_barang || ''}`.toLowerCase();
+                if (!sumber.includes(kataKunci)) return false;
+            }
+            return true;
+        })
+        .sort((a, b) => {
+            const tglA = parseTglDoKeAngka(a.tgl_penyiapan);
+            const tglB = parseTglDoKeAngka(b.tgl_penyiapan);
+            if (tglB !== tglA) return tglB - tglA;
+            return (b.timestamp || 0) - (a.timestamp || 0);
+        });
+
+    if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-slate-400 italic">Data salah penyiapan tidak ditemukan sesuai pencarian.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = list.map((item, idx) => {
+        const tglFormatted = item.tgl_penyiapan ? item.tgl_penyiapan.split('-').reverse().join('/') : '-';
+        const qPlus = Number(item.qty_plus) || 0;
+        const qMinus = Number(item.qty_minus) || 0;
+
+        return `
+            <tr class="hover:bg-orange-50/50 transition border-b">
+                <td class="p-2 border text-center font-bold text-slate-600">${idx + 1}</td>
+                <td class="p-2 border text-center font-semibold text-slate-800">${tglFormatted}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.pic_shift || '-')}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.tujuan || '-')}</td>
+                <td class="p-2 border font-bold text-orange-600">${escapeHtmlCctv(item.kode_barang || '-')}</td>
+                <td class="p-2 border text-center font-black text-emerald-700">${qPlus > 0 ? '+' + qPlus : '-'}</td>
+                <td class="p-2 border text-center font-black text-red-700">${qMinus > 0 ? '-' + qMinus : '-'}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function renderRiwayatSalahPenyiapan() {
+    const tbody = document.getElementById('tabel-riwayat-salah-siap-body');
+    if (!tbody) return;
+
+    const dbRef = getSalahSiapDbRef();
+    if (!dbRef) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-slate-400 italic">Koneksi database belum siap.</td></tr>`;
+        return;
+    }
+
+    dbRef.off('value');
+    dbRef.on('value', (snapshot) => {
+        cacheRiwayatSalahSiap = snapshot.val() || {};
+        renderTabelRiwayatSalahSiapTersaring();
+    });
+}
