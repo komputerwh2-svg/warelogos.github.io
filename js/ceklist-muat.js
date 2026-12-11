@@ -674,7 +674,7 @@ window.eksekusiHapusArsip = function(kategori, muatId) {
 };
 
 // ==========================================
-// FUNGSI CETAK ULANG ARSIP (MENDUKUNG FDN GABUNGAN)
+// FUNGSI CETAK ULANG ARSIP (MENDUKUNG FDN GABUNGAN MULTI-TUJUAN & REKAP TERPISAH +)
 // ==========================================
 window.cetakUlangArsip = async function(kategori, muatId) {
     console.log("Tombol Cetak Ulang Diklik!", kategori, muatId);
@@ -716,7 +716,9 @@ window.cetakUlangArsip = async function(kategori, muatId) {
                     Object.values(docObj.data).forEach(row => {
                         row._nobuktiAsli = noBuktiAsli;
                         row._isTitipan = false;
-                        
+                        row._isMergedPart = false;
+                        row._mergeGroupId = 'MAIN';
+
                         // 1. Masukkan murni data utama (karton) ke array utama
                         allItemsArray.push(row);
 
@@ -738,7 +740,9 @@ window.cetakUlangArsip = async function(kategori, muatId) {
                                 calc_qty: 1, // Terdeteksi beceran: digenapkan menjadi 1 KRT
                                 display_qty: subParts.join(' '),
                                 kodegudang: `${row.kodegudang || 'WHNB-2'} ${sourceTag}`,
-                                _isTitipan: true
+                                _isTitipan: true,
+                                _isMergedPart: false,
+                                _mergeGroupId: 'MAIN'
                             });
                         }
                     });
@@ -747,9 +751,6 @@ window.cetakUlangArsip = async function(kategori, muatId) {
         });
 
         // --- SORTING DATA DO/FDN UTAMA ---
-        // Urutkan berdasarkan Kode Rasa (kodebarang) untuk tujuan yang sama,
-        // dan tetap taruh WHNB-2 di paling akhir.
-        // Jika ada FDN_GABUNGAN (gabungan beda tujuan), urutan utama tidak diacak/diurut campur.
         const hasFdnGabunganArsip = !!(dataArsip.titipan && dataArsip.titipan.FDN_GABUNGAN && Object.keys(dataArsip.titipan.FDN_GABUNGAN).length > 0);
 
         if (!hasFdnGabunganArsip) {
@@ -772,24 +773,32 @@ window.cetakUlangArsip = async function(kategori, muatId) {
 
         const titipanObj = dataArsip.titipan || {};
 
-        // --- KUMPULKAN FDN GABUNGAN (JIKA ADA CHECKBOX GABUNG SAAT SIMPAN) ---
+        // --- KUMPULKAN FDN GABUNGAN TERPISAH PER TUJUAN (MENDUKUNG 2, 3, ATAU LEBIH ALAMAT) ---
         const fdnGabungObj = titipanObj.FDN_GABUNGAN || {};
-        let fdnGabungArray = [];
-        let namaTujuanFdnGabung = '';
+        const groupedFdnByTujuan = {};
 
         Object.keys(fdnGabungObj).forEach(k => {
             const item = fdnGabungObj[k];
-            if (!namaTujuanFdnGabung && item.tujuan) {
-                // Ubah STOCK POINT menjadi SP, biarkan DEPO tetap
-                let cleanTujuan = String(item.tujuan).toUpperCase().replace(/STOCK POINT/g, 'SP');
-                namaTujuanFdnGabung = cleanTujuan;
+            const rawTujuan = String(item.tujuan || 'DATA FDN GABUNGAN').trim().toUpperCase();
+            // Ubah STOCK POINT menjadi SP, biarkan DEPO tetap
+            const cleanTujuan = rawTujuan.replace(/STOCK POINT/g, 'SP') || 'DATA FDN GABUNGAN';
+            const groupKey = `MERGED_${cleanTujuan}`;
+
+            if (!groupedFdnByTujuan[groupKey]) {
+                groupedFdnByTujuan[groupKey] = {
+                    label: cleanTujuan,
+                    items: []
+                };
             }
-            fdnGabungArray.push({
+
+            groupedFdnByTujuan[groupKey].items.push({
                 kodebarang: String(item.kodebarang || '').replace(/_/g, ' '),
                 qty_b: Number(item.qty || 0),
                 kodegudang: 'WH-2',
                 _nobuktiAsli: item.nobukti || 'FDN',
-                _isTitipan: false
+                _isTitipan: false,
+                _isMergedPart: true,
+                _mergeGroupId: groupKey
             });
         });
 
@@ -818,36 +827,38 @@ window.cetakUlangArsip = async function(kategori, muatId) {
                             display_qty: displayQtyStr,
                             kodegudang: labelGudang,
                             _nobuktiAsli: 'TITIPAN',
-                            _isTitipan: false
+                            _isTitipan: false,
+                            _isMergedPart: false,
+                            _mergeGroupId: 'MAIN'
                         });
                     });
                 }
             }
         });
 
-        // --- GABUNGKAN DATA UTAMA DENGAN Kelompok Bawah (Beceran -> Tinggalan/DIY -> Titipan Murni) ---
+        // --- GABUNGKAN DATA UTAMA DENGAN KELOMPOK BAWAH (Beceran -> Tinggalan/DIY) ---
         let coreItemsCombined = [...allItemsArray];
 
-        // Gabungkan Beceran & Tinggalan/DIY terlebih dahulu jika ada
         let subDanTinggalan = [...subQtyArray, ...tinggalanDiyArray];
         if (subDanTinggalan.length > 0) {
             coreItemsCombined.push({ _isEmptySpacer: true });
             coreItemsCombined = coreItemsCombined.concat(subDanTinggalan);
-        } else if (tinggalanDiyArray.length > 0) {
-            coreItemsCombined.push({ _isEmptySpacer: true });
-            coreItemsCombined = coreItemsCombined.concat(tinggalanDiyArray);
         }
 
-        // --- SISIPKAN FDN GABUNGAN DI BAWAHNYA (JIKA ADA) ---
-        if (fdnGabungArray.length > 0) {
-            coreItemsCombined.push({ _isEmptySpacer: true });
-            coreItemsCombined.push({ _isEmptySpacer: true });
-            
-            const titleHeaderFdn = namaTujuanFdnGabung ? `=== ${namaTujuanFdnGabung} ===` : `=== DATA FDN GABUNGAN ===`;
-            coreItemsCombined.push({ _isHeaderTitle: true, titleTeks: titleHeaderFdn });
-            
-            coreItemsCombined = coreItemsCombined.concat(fdnGabungArray);
-        }
+        // --- SISIPKAN TIAP TUJUAN GABUNGAN SECARA TERPISAH DI BAWAHNYA ---
+        const mergedGroupKeys = Object.keys(groupedFdnByTujuan);
+        mergedGroupKeys.forEach(gKey => {
+            const grp = groupedFdnByTujuan[gKey];
+            if (grp && grp.items.length > 0) {
+                coreItemsCombined.push({ _isEmptySpacer: true });
+                coreItemsCombined.push({ _isEmptySpacer: true });
+                coreItemsCombined.push({
+                    _isHeaderTitle: true,
+                    titleTeks: `=== ${grp.label} ===`
+                });
+                coreItemsCombined = coreItemsCombined.concat(grp.items);
+            }
+        });
 
         // --- KUMPULKAN TITIPAN MURNI (HRD & PROMOSI) ---
         const prioritasTitipanMurni = ['hrd', 'promosi'];
@@ -875,7 +886,9 @@ window.cetakUlangArsip = async function(kategori, muatId) {
                                 kodebarang: namaBarangClean,
                                 qty_b: qtyT,
                                 kodegudang: labelTitipan,
-                                _isTitipan: true
+                                _isTitipan: true,
+                                _isMergedPart: false,
+                                _mergeGroupId: 'MAIN'
                             });
                         });
                     }
@@ -928,11 +941,34 @@ window.cetakUlangArsip = async function(kategori, muatId) {
         let pagesHtml = '';
         let validItemCounter = 0;
 
+        const groupKeys = [
+            'DIY', 'MTR/PDR', 'CRR/THR', 'MRR/CRR EA',
+            'MRR EA', 'MOR/MOB', 'MP/LTGR/MTGR', 'MJR'
+        ];
+
+        function getKelompokRekap(item) {
+            const kelompok = typeof hitungKelompokKodeBarang === 'function'
+                ? hitungKelompokKodeBarang(item.kodebarang)
+                : 'Lainnya';
+            const isDiyItem = (item.kodegudang === 'DIY' || kelompok === 'DIY');
+            return isDiyItem ? 'DIY' : kelompok;
+        }
+
+        function getQtyRekap(item) {
+            return Number(
+                item.effective_qty !== undefined
+                    ? item.effective_qty
+                    : (item.calc_qty !== undefined ? item.calc_qty : (item.qty_b || item.qty_utama || 0))
+            ) || 0;
+        }
+
+        const activeBucketIds = ['MAIN', ...mergedGroupKeys];
+
         pageChunks.forEach((chunkItems, pageIdx) => {
             let rowsHtml = '';
             chunkItems.forEach((row) => {
 
-                // 1. Render Baris Judul Pemisah FDN (Merge dari Kode Rasa sampai Gudang)
+                // 1. Render Baris Judul Pemisah Tujuan FDN/DO Gabungan
                 if (row._isHeaderTitle) {
                     rowsHtml += `
                         <tr style="border-bottom: 1px solid #000; background-color: #f8fafc; font-weight: bold;">
@@ -951,7 +987,7 @@ window.cetakUlangArsip = async function(kategori, muatId) {
                 if (row._isEmptySpacer) {
                     rowsHtml += `
                         <tr style="border-bottom: 1px solid #cbd5e1; font-size: 10pt;">
-                            <td style="border-right: 1px solid #000; padding: 1px 2px; text-align: center;">&nbsp;</td>
+                            <td style="border-right: 1px solid #000; padding: 1px 2px; text-align: center;"> </td>
                             <td style="border-right: 1px solid #000; padding: 1px 2px;"></td>
                             <td style="border-right: 1px solid #000; padding: 1px 2px;"></td>
                             <td style="border-right: 1px solid #000; padding: 1px 2px;"></td>
@@ -965,7 +1001,7 @@ window.cetakUlangArsip = async function(kategori, muatId) {
 
                 validItemCounter++;
 
-                // Render Baris Titipan / Beceran / DIY / Tinggalan
+                // 3. Render Baris Titipan / Beceran
                 if (row._isTitipan) {
                     let qtyTampilTitipan = row.display_qty || row.qty_b || '';
                     rowsHtml += `
@@ -1010,7 +1046,7 @@ window.cetakUlangArsip = async function(kategori, muatId) {
             for (let i = chunkItems.length; i < ITEMS_PER_PAGE; i++) {
                 rowsHtml += `
                     <tr style="border-bottom: 1px solid #cbd5e1; font-size: 10pt;">
-                        <td style="border-right: 1px solid #000; padding: 1px 2px; text-align: center;">&nbsp;</td>
+                        <td style="border-right: 1px solid #000; padding: 1px 2px; text-align: center;"> </td>
                         <td style="border-right: 1px solid #000; padding: 1px 2px;"></td>
                         <td style="border-right: 1px solid #000; padding: 1px 2px;"></td>
                         <td style="border-right: 1px solid #000; padding: 1px 2px;"></td>
@@ -1021,35 +1057,73 @@ window.cetakUlangArsip = async function(kategori, muatId) {
                 `;
             }
 
-            // --- REKAP KELOMPOK (Termasuk FDN Gabungan) ---
-            let r = { 
-                'DIY': 0, 'MTR/PDR': 0, 'CRR/THR': 0, 'MRR/CRR EA': 0, 
-                'MRR EA': 0, 'MOR/MOB': 0, 'MP/LTGR/MTGR': 0, 'MJR': 0 
-            };
-            let totalHalaman = 0;
-            
-            chunkItems.forEach(item => {
-                if (item._isTitipan || item._isEmptySpacer || item._isHeaderTitle) return;
-                const kelompok = typeof hitungKelompokKodeBarang === 'function' ? hitungKelompokKodeBarang(item.kodebarang) : 'Lainnya';
-                let qty = Number(item.effective_qty !== undefined ? item.effective_qty : (item.qty_b || item.qty_utama || 0));
-                const isDiyItem = (item.kodegudang === 'DIY' || kelompok === 'DIY');
-                const rKey = isDiyItem ? 'DIY' : kelompok;
+            // --- REKAP KELOMPOK TERPISAH PER TUJUAN (+) ---
+            let bucketTotalsHal = {};
+            let bucketTotalsSemua = {};
+            let bucketGroupQtyHal = {};
 
-                if (r.hasOwnProperty(rKey)) r[rKey] += qty;
-                totalHalaman += qty;
+            activeBucketIds.forEach(bId => {
+                bucketTotalsHal[bId] = 0;
+                bucketTotalsSemua[bId] = 0;
+                bucketGroupQtyHal[bId] = {};
+                groupKeys.forEach(gk => {
+                    bucketGroupQtyHal[bId][gk] = 0;
+                });
             });
 
-            let totalSemuaItem = 0;
-            coreItemsCombined.forEach(item => {
-                if (!item._isEmptySpacer && !item._isHeaderTitle) {
-                    const nilaiQty = item.calc_qty !== undefined
-                        ? Number(item.calc_qty)
-                        : Number(item.qty_b || item.qty_utama || 0);
-                    totalSemuaItem += (Number.isNaN(nilaiQty) ? 0 : nilaiQty);
+            chunkItems.forEach(item => {
+                if (item._isTitipan || item._isEmptySpacer || item._isHeaderTitle) return;
+                const bId = item._mergeGroupId || 'MAIN';
+                if (!bucketTotalsHal.hasOwnProperty(bId)) {
+                    bucketTotalsHal[bId] = 0;
+                    bucketGroupQtyHal[bId] = {};
+                    groupKeys.forEach(gk => { bucketGroupQtyHal[bId][gk] = 0; });
+                }
+                const qty = getQtyRekap(item);
+                const rKey = getKelompokRekap(item);
+                bucketTotalsHal[bId] += qty;
+                if (bucketGroupQtyHal[bId].hasOwnProperty(rKey)) {
+                    bucketGroupQtyHal[bId][rKey] += qty;
                 }
             });
 
-            let infoTotalTeks = `${totalHalaman} KRT / Total Muat : ${totalSemuaItem} KRT`;
+            coreItemsCombined.forEach(item => {
+                if (item._isEmptySpacer || item._isHeaderTitle) return;
+                const bId = item._mergeGroupId || 'MAIN';
+                if (!bucketTotalsSemua.hasOwnProperty(bId)) {
+                    bucketTotalsSemua[bId] = 0;
+                }
+                bucketTotalsSemua[bId] += getQtyRekap(item);
+            });
+
+            const totalHalaman = Object.values(bucketTotalsHal).reduce((acc, v) => acc + v, 0);
+            const totalSemuaItem = Object.values(bucketTotalsSemua).reduce((acc, v) => acc + v, 0);
+
+            const partsHal = activeBucketIds.map(bId => bucketTotalsHal[bId] || 0).filter(v => v > 0);
+            const partsSemua = activeBucketIds.map(bId => bucketTotalsSemua[bId] || 0).filter(v => v > 0);
+
+            const totalChecklistBoxTeks = partsHal.length > 1 ? partsHal.join(' + ') : `${totalHalaman}`;
+            const totalChecklistRincianTeks = partsSemua.length > 1 ? partsSemua.join('+') : `${totalSemuaItem}`;
+
+            let rDisplay = {};
+            groupKeys.forEach(gk => {
+                const gParts = activeBucketIds
+                    .map(bId => (bucketGroupQtyHal[bId] && bucketGroupQtyHal[bId][gk]) || 0)
+                    .filter(v => v > 0);
+
+                if (gParts.length === 0) {
+                    rDisplay[gk] = '-';
+                } else if (gParts.length > 1) {
+                    rDisplay[gk] = gParts.join('+');
+                } else {
+                    rDisplay[gk] = `${gParts[0]}`;
+                }
+            });
+
+            let infoTotalTeks = `${totalChecklistRincianTeks} KRT / Total Muat : ${totalSemuaItem} KRT`;
+
+            // Sesuaikan ukuran font kotak total checklist bila terdapat 3+ angka gabungan agar tetap muat rapi
+            const boxFontSize = partsHal.length >= 3 ? '9.5pt' : (partsHal.length === 2 ? '11pt' : '12pt');
 
             const rekapHtml = `
                 <div style="border-top: 2px solid #000; font-family: 'Trebuchet MS', Arial, sans-serif; font-size: 10pt; margin-top: 2px;">
@@ -1059,8 +1133,8 @@ window.cetakUlangArsip = async function(kategori, muatId) {
                                 <table style="width: 100%; border-collapse: collapse;">
                                     <tr style="border-bottom: 1px solid #000;">
                                         <td style="padding: 4px 6px; font-weight: bold; font-size: 10pt; text-align: left;">TOTAL CHECKLIST</td>
-                                        <td style="padding: 4px 6px; font-weight: bold; font-size: 12pt; text-align: center; width: 65px; border-left: 1px solid #000; text-decoration: underline;">
-                                            ${totalHalaman}
+                                        <td style="padding: 4px 6px; font-weight: bold; font-size: ${boxFontSize}; text-align: center; min-width: 65px; border-left: 1px solid #000; text-decoration: underline; white-space: nowrap;">
+                                            ${totalChecklistBoxTeks}
                                         </td>
                                     </tr>
                                 </table>
@@ -1086,16 +1160,16 @@ window.cetakUlangArsip = async function(kategori, muatId) {
                     </table>
                     <div style="border-bottom: 1px solid #000;">
                         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid #000; text-align: center; font-size: 8pt; font-family: 'Trebuchet MS', Arial, sans-serif;">
-                            <div style="border-right: 1px solid #0000008e; padding: 2px;">DIY = ${r['DIY'] > 0 ? r['DIY'] : '-'}</div>
-                            <div style="border-right: 1px solid #0000008e; padding: 2px;">MRR/CRR EA = ${r['MRR/CRR EA'] > 0 ? r['MRR/CRR EA'] : '-'}</div>
-                            <div style="border-right: 1px solid #0000008e; padding: 2px;">CRR/THR = ${r['CRR/THR'] > 0 ? r['CRR/THR'] : '-'}</div>
-                            <div style="padding: 2px;">MOR/MOB = ${r['MOR/MOB'] > 0 ? r['MOR/MOB'] : '-'}</div>
+                            <div style="border-right: 1px solid #0000008e; padding: 2px;">DIY = ${rDisplay['DIY']}</div>
+                            <div style="border-right: 1px solid #0000008e; padding: 2px;">MRR/CRR EA = ${rDisplay['MRR/CRR EA']}</div>
+                            <div style="border-right: 1px solid #0000008e; padding: 2px;">CRR/THR = ${rDisplay['CRR/THR']}</div>
+                            <div style="padding: 2px;">MOR/MOB = ${rDisplay['MOR/MOB']}</div>
                         </div>
                         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center; font-size: 8pt; font-family: 'Trebuchet MS', Arial, sans-serif;">
-                            <div style="border-right: 1px solid #0000008e; padding: 2px;">MTR/PDR = ${r['MTR/PDR'] > 0 ? r['MTR/PDR'] : '-'}</div>
-                            <div style="border-right: 1px solid #0000008e; padding: 2px;">MRR EA = ${r['MRR EA'] > 0 ? r['MRR EA'] : '-'}</div>
-                            <div style="border-right: 1px solid #0000008e; padding: 2px;">MJR = ${r['MJR'] > 0 ? r['MJR'] : '-'}</div>
-                            <div style="padding: 2px;">MP/LTGR/MTGR = ${r['MP/LTGR/MTGR'] > 0 ? r['MP/LTGR/MTGR'] : '-'}</div>
+                            <div style="border-right: 1px solid #0000008e; padding: 2px;">MTR/PDR = ${rDisplay['MTR/PDR']}</div>
+                            <div style="border-right: 1px solid #0000008e; padding: 2px;">MRR EA = ${rDisplay['MRR EA']}</div>
+                            <div style="border-right: 1px solid #0000008e; padding: 2px;">MJR = ${rDisplay['MJR']}</div>
+                            <div style="padding: 2px;">MP/LTGR/MTGR = ${rDisplay['MP/LTGR/MTGR']}</div>
                         </div>
                     </div>
                 </div>
@@ -1166,7 +1240,7 @@ window.cetakUlangArsip = async function(kategori, muatId) {
                                     <table style="width: 100%; border-collapse: collapse;">
                                         <tr>
                                             <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; padding: 3px 6px; width: 50%; border-top: none; border-left: none; font-family: Century Gothic;">
-                                                Driver Check : &nbsp; Ya &nbsp;&nbsp; Tidak
+                                                Driver Check :   Ya    Tidak
                                             </td>
                                             <td style="border-bottom: 1px solid #000; padding: 3px 6px; width: 50%; border-top: none; border-left: none; border-right: none;">
                                                 <div style="display: flex;">
@@ -1220,32 +1294,32 @@ window.cetakUlangArsip = async function(kategori, muatId) {
             <head>
                 <title>Cetak Ulang - ${muatId}</title>
                 <style>
-                    @page { 
-                        size: 215mm 330mm portrait; 
+                    @page {
+                        size: 215mm 330mm portrait;
                         margin: 5mm 5mm 4mm 5mm;
                     }
-                    body { 
-                        font-family: 'Trebuchet MS', Arial, sans-serif; 
-                        font-size: 10pt; 
-                        color: #000; 
-                        margin: 0; 
-                        padding: 0; 
-                        background: #fff; 
+                    body {
+                        font-family: 'Trebuchet MS', Arial, sans-serif;
+                        font-size: 10pt;
+                        color: #000;
+                        margin: 0;
+                        padding: 0;
+                        background: #fff;
                         -webkit-print-color-adjust: exact;
                     }
-                    .page { 
-                        display: flex; 
-                        flex-direction: column; 
-                        justify-content: space-between; 
-                        padding: 8px 10px; 
-                        height: 321mm; 
-                        box-sizing: border-box; 
+                    .page {
+                        display: flex;
+                        flex-direction: column;
+                        justify-content: space-between;
+                        padding: 8px 10px;
+                        height: 321mm;
+                        box-sizing: border-box;
                         page-break-after: always;
                         break-after: page;
                     }
-                    table { 
-                        width: 100%; 
-                        border-collapse: collapse; 
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
                     }
                 </style>
             </head>
