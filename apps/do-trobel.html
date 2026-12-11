@@ -1,53 +1,281 @@
 <div id="subpage-do-trobel" class="fixed inset-0 bg-[#f4f4f4] z-[60] translate-x-full transition-transform duration-300 ease-in-out flex flex-col font-sans select-none overflow-hidden">
     
     <!-- Header -->
-    <div class="w-full h-auto min-h-[60px] flex items-center justify-between px-3 shadow-md relative z-10" 
+    <div class="w-full h-auto min-h-[60px] flex flex-wrap items-center justify-between gap-2 px-3 shadow-md relative z-10" 
         style="background: linear-gradient(to bottom, #3c3c3c, #2a2a2a); border-bottom: 1px solid #1a1a1a;">
             
-        <!-- Kontainer Utama Header -->
-        <div class="flex flex-wrap items-center gap-4 py-2 px-3 rounded-lg">
-            <!-- Bagian Kiri: Tombol Kembali & Judul -->
-            <div class="flex items-center gap-4">
-                <button onclick="tutupSubPageDoTrobel()" class="miui-btn-back flex items-center justify-center gap-1 px-3 py-1.5 rounded text-xs font-bold text-orange-400 shadow-inner">
-                    <i class="fa-solid fa-chevron-left text-sm"></i>
-                    <span>Kembali</span>
-                </button>
+        <!-- Bagian Kiri: Tombol Kembali & Judul -->
+        <div class="flex flex-wrap items-center gap-3 py-2 px-2 rounded-lg">
+            <button onclick="tutupSubPageDoTrobel()" class="miui-btn-back flex items-center justify-center gap-1 px-3 py-1.5 rounded text-xs font-bold text-orange-400 shadow-inner">
+                <i class="fa-solid fa-chevron-left text-sm"></i>
+                <span>Kembali</span>
+            </button>
 
-                <div class="h-8 w-[1px] bg-white/10 mx-1"></div>
+            <div class="h-8 w-[1px] bg-white/10 mx-1"></div>
 
-                <h1 class="text-white font-bold text-[14px] ml-3 tracking-wide drop-shadow-md">
-                    DO Trobel & Klaim Barang Kurang
-                    <span id="display-waktu-trobel" class="text-orange-500 font-bold text-[14px] ml-3 tracking-wide drop-shadow-md"></span>
-                </h1>
-            </div>
+            <h1 class="text-white font-bold text-[14px] tracking-wide drop-shadow-md">
+                Salah Muat, DO Trobel & Klaim Barang Kurang
+                <span id="display-waktu-trobel" class="text-orange-500 font-bold text-[14px] ml-2 tracking-wide drop-shadow-md"></span>
+            </h1>
         </div>
 
-        <div class="flex items-center bg-black/35 p-1 rounded-xl border border-black/30 shadow-inner gap-0.5">
-            <!-- Grup Tombol Tab Slider: TROBEL & KLAIM -->
-            <div class="flex items-center gap-1 ml-auto">
-                <!-- Tab 1: TROBEL -->
-                <label class="relative flex items-center justify-center px-4 py-2 rounded-lg text-[11px] font-black uppercase cursor-pointer transition-all">
-                    <input type="radio" name="rb-do-trobel" value="TROBEL" checked onchange="gantiModulDoTrobel(this.value)" class="sr-only peer">
-                    <span class="z-10 text-gray-300 peer-checked:text-white transition-colors">DO TROBEL</span>
-                    <div class="absolute inset-0 rounded-lg shadow-md opacity-0 scale-95 peer-checked:opacity-100 peer-checked:scale-100 transition-all duration-200" style="background: linear-gradient(to bottom, #ff8b00, #f36c00);"></div>
-                </label>
+        <!-- Bagian Kanan: 3 Menu Utama (SALAH MUAT, DO TROBEL, KLAIM KURANG) -->
+        <div class="flex items-center bg-black/35 p-1 rounded-xl border border-black/30 shadow-inner gap-0.5 mr-1">
+            <label class="relative flex items-center justify-center px-3.5 py-2 rounded-lg text-[11px] font-black uppercase cursor-pointer transition-all">
+                <input type="radio" name="rb-do-trobel" value="SALAH_MUAT" checked onchange="gantiModulDoTrobel(this.value)" class="sr-only peer">
+                <span class="z-10 text-gray-300 peer-checked:text-white transition-colors">SALAH MUAT</span>
+                <div class="absolute inset-0 rounded-lg shadow-md opacity-0 scale-95 peer-checked:opacity-100 peer-checked:scale-100 transition-all duration-200" style="background: linear-gradient(to bottom, #ff8b00, #f36c00);"></div>
+            </label>
 
-                <!-- Tab 2: KLAIM -->
-                <label class="relative flex items-center justify-center px-4 py-2 rounded-lg text-[11px] font-black uppercase cursor-pointer transition-all">
-                    <input type="radio" name="rb-do-trobel" value="KLAIM" onchange="gantiModulDoTrobel(this.value)" class="sr-only peer">
-                    <span class="z-10 text-gray-300 peer-checked:text-white transition-colors">KLAIM KURANG</span>
-                    <div class="absolute inset-0 rounded-lg shadow-md opacity-0 scale-95 peer-checked:opacity-100 peer-checked:scale-100 transition-all duration-200" style="background: linear-gradient(to bottom, #ff8b00, #f36c00);"></div>
-                </label>
-            </div>
+            <label class="relative flex items-center justify-center px-3.5 py-2 rounded-lg text-[11px] font-black uppercase cursor-pointer transition-all">
+                <input type="radio" name="rb-do-trobel" value="TROBEL" onchange="gantiModulDoTrobel(this.value)" class="sr-only peer">
+                <span class="z-10 text-gray-300 peer-checked:text-white transition-colors">DO TROBEL</span>
+                <div class="absolute inset-0 rounded-lg shadow-md opacity-0 scale-95 peer-checked:opacity-100 peer-checked:scale-100 transition-all duration-200" style="background: linear-gradient(to bottom, #ff8b00, #f36c00);"></div>
+            </label>
+
+            <label class="relative flex items-center justify-center px-3.5 py-2 rounded-lg text-[11px] font-black uppercase cursor-pointer transition-all">
+                <input type="radio" name="rb-do-trobel" value="KLAIM" onchange="gantiModulDoTrobel(this.value)" class="sr-only peer">
+                <span class="z-10 text-gray-300 peer-checked:text-white transition-colors">KLAIM KURANG</span>
+                <div class="absolute inset-0 rounded-lg shadow-md opacity-0 scale-95 peer-checked:opacity-100 peer-checked:scale-100 transition-all duration-200" style="background: linear-gradient(to bottom, #ff8b00, #f36c00);"></div>
+            </label>
         </div>
     </div>
 
-    <!-- Slider Main Content Area (2 Slide: TROBEL & KLAIM) -->
+    <!-- Slider Main Content Area (3 Slide: SALAH MUAT, TROBEL, KLAIM) -->
     <div class="flex-1 overflow-x-hidden overflow-y-auto bg-[#f4f4f4]">
-        <div id="slider-content-do-trobel" class="flex flex-nowrap w-[200%] transition-transform duration-500 ease-in-out" style="transform: translateX(0%);">
-            
+        <div id="slider-content-do-trobel" class="flex flex-nowrap w-[300%] transition-transform duration-500 ease-in-out" style="transform: translateX(-33.3333%);">
+
+            <!-- ================= SLIDE 0: SALAH MUAT (2 KOLOM: SALAH MUAT & SALAH PENYIAPAN) ================= -->
+            <div class="w-1/3 flex-shrink-0 p-4 space-y-4 overflow-y-auto max-h-full">
+
+                <!-- Baris 1: Form Input 2 Kolom (Kiri = Salah Muat, Kanan = Salah Penyiapan) -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-orange-500 space-y-4">
+                    <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider">
+                        Form Input Salah Muat & Salah Penyiapan
+                    </h3>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                        <!-- PANEL KIRI: 1. IDENTITAS DO, CHECKER & ITEM BARANG (SALAH MUAT) -->
+                        <div class="bg-slate-50 p-4 rounded-xl border border-orange-200 space-y-3">
+                            <h4 class="text-[11px] font-black text-orange-600 uppercase tracking-wide">
+                                FORM SALAH MUAT (IDENTITAS DO, CHECKER & ITEM BARANG)
+                            </h4>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tanggal DO</label>
+                                    <input type="date" id="salahmuat-tgl-do" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">No. DO / DN</label>
+                                    <input type="text" id="salahmuat-no-dn" list="list-template-dn-do" oninput="this.value = this.value.toUpperCase()" placeholder="DN-HO001-..." class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div>
+                                    <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tujuan</label>
+                                    <input type="text" id="salahmuat-tujuan" list="list-master-tujuan" oninput="this.value = this.value.toUpperCase()" placeholder="Pilih atau ketik tujuan..." class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Keterangan</label>
+                                    <input type="text" id="salahmuat-keterangan" list="list-template-ket-salah-muat" oninput="this.value = this.value.toUpperCase()" placeholder="Pilih / ketik..." class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                                    <datalist id="list-template-ket-salah-muat">
+                                        <option value="KURANG MUAT">
+                                        <option value="KETINGGALAN">
+                                        <option value="RAGU-RAGU">
+                                        <option value="MUATAN PENUH">
+                                    </datalist>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Checker</label>
+                                    <input type="text" id="salahmuat-checker" list="list-template-checker-salah-muat" oninput="this.value = this.value.toUpperCase()" placeholder="Pilih / ketik checker..." class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                                    <datalist id="list-template-checker-salah-muat">
+                                        <option value="FARIN">
+                                        <option value="WAHYUDI">
+                                        <option value="ENNY">
+                                        <option value="ARIF">
+                                        <option value="ASEP">
+                                    </datalist>
+                                </div>
+                            </div>
+
+                            <!-- Sub-panel Kode Barang, Qty DO, Qty Kurang & Tombol Tambah Item -->
+                            <div class="p-3 bg-orange-50/60 rounded-xl border border-orange-200 space-y-2">
+                                <div class="grid grid-cols-12 gap-2 items-end">
+                                    <div class="col-span-6">
+                                        <div class="flex items-center gap-1.5 mb-1">
+                                            <label class="text-[9px] font-black text-slate-500 uppercase">Kode Barang</label>
+                                            <span id="salahmuat-nama-barang-display" class="text-[10px] font-black text-orange-600 uppercase truncate" title=""></span>
+                                        </div>
+                                        <input type="text" id="salahmuat-kode" list="listMasterKodeBarang" oninput="handlePilihKodeBarangSalahMuat(this.value)" placeholder="Pilih / ketik..." class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                                    </div>
+                                    <div class="col-span-2">
+                                        <label class="text-[9px] font-black text-slate-600 uppercase block mb-1">Qty DO</label>
+                                        <input type="number" id="salahmuat-qty-do" min="0" placeholder="0" class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                                    </div>
+                                    <div class="col-span-2">
+                                        <label class="text-[9px] font-black text-orange-700 uppercase block mb-1">Qty Kurang</label>
+                                        <input type="number" id="salahmuat-qty" min="0" placeholder="0" class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                                    </div>
+                                    <div class="col-span-2">
+                                        <button type="button" onclick="tambahItemSalahMuatKeList()" class="w-full h-[34px] bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-black text-[11px] uppercase flex items-center justify-center gap-1 shadow transition" title="Tambah Item ke List">
+                                            <i class="fa-solid fa-plus text-[10px]"></i> Tambah
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="mt-2">
+                                    <div class="text-[10px] font-black text-slate-600 uppercase mb-1">Daftar Item Salah Muat:</div>
+                                    <div id="container-list-item-salah-muat" class="max-h-28 overflow-y-auto space-y-1 bg-white p-2 rounded-lg border border-orange-200 text-[11px]">
+                                        <div class="text-slate-400 italic text-center py-1">Belum ada item ditambahkan</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pt-1">
+                                <button type="button" onclick="simpanSalahMuat()" class="w-full bg-orange-600 hover:bg-orange-700 text-white px-5 py-2.5 rounded-xl font-black text-xs uppercase shadow transition">
+                                    <i class="fa-solid fa-save mr-1.5"></i> Simpan Data Salah Muat
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- PANEL KANAN: 2. INFO PROSES PENYIAPAN & SELISIH QTY (+ / -) -->
+                        <div class="bg-slate-50 p-4 rounded-xl border border-orange-200 space-y-3">
+                            <h4 class="text-[11px] font-black text-orange-600 uppercase tracking-wide">
+                                FORM SALAH PENYIAPAN (INFO PENYIAPAN & SELISIH QTY)
+                            </h4>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div>
+                                    <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tanggal Penyiapan</label>
+                                    <input type="date" id="salahsiap-tgl" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">PIC Shift</label>
+                                    <input type="text" id="salahsiap-pic-shift" list="list-template-pic-shift" oninput="this.value = this.value.toUpperCase()" placeholder="Pilih / ketik PIC shift..." class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                                    <datalist id="list-template-pic-shift">
+                                        <option value="HANDIKA">
+                                        <option value="FAUZI">
+                                    </datalist>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tujuan</label>
+                                    <input type="text" id="salahsiap-tujuan" list="list-master-tujuan" oninput="this.value = this.value.toUpperCase()" placeholder="Pilih atau ketik tujuan..." class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                                </div>
+                            </div>
+
+                            <!-- Sub-panel Kode Barang, Qty +, Qty -, & Tombol Tambah Item -->
+                            <div class="p-3 bg-orange-50/60 rounded-xl border border-orange-200 space-y-2">
+                                <div class="grid grid-cols-12 gap-2 items-end">
+                                    <div class="col-span-6">
+                                        <div class="flex items-center gap-1.5 mb-1">
+                                            <label class="text-[9px] font-black text-slate-500 uppercase">Kode Barang</label>
+                                            <span id="salahsiap-nama-barang-display" class="text-[10px] font-black text-orange-600 uppercase truncate" title=""></span>
+                                        </div>
+                                        <input type="text" id="salahsiap-kode" list="listMasterKodeBarang" oninput="this.value = this.value.toUpperCase(); handlePilihKodeBarangSalahSiap(this.value)" placeholder="Pilih / ketik..." class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                                    </div>
+                                    <div class="col-span-2">
+                                        <label class="text-[9px] font-black text-emerald-700 uppercase block mb-1">Qty +</label>
+                                        <input type="number" id="salahsiap-qty-plus" min="0" placeholder="0" class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                                    </div>
+                                    <div class="col-span-2">
+                                        <label class="text-[9px] font-black text-red-700 uppercase block mb-1">Qty -</label>
+                                        <input type="number" id="salahsiap-qty-minus" min="0" placeholder="0" class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                                    </div>
+                                    <div class="col-span-2">
+                                        <button type="button" onclick="tambahItemSalahSiapKeList()" class="w-full h-[34px] bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-black text-[11px] uppercase flex items-center justify-center gap-1 shadow transition" title="Tambah Item ke List">
+                                            <i class="fa-solid fa-plus text-[10px]"></i> Tambah
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="mt-2">
+                                    <div class="text-[10px] font-black text-slate-600 uppercase mb-1">Daftar Item Salah Penyiapan:</div>
+                                    <div id="container-list-item-salah-siap" class="max-h-28 overflow-y-auto space-y-1 bg-white p-2 rounded-lg border border-orange-200 text-[11px]">
+                                        <div class="text-slate-400 italic text-center py-1">Belum ada item ditambahkan</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pt-1">
+                                <button type="button" onclick="simpanSalahPenyiapan()" class="w-full bg-orange-600 hover:bg-orange-700 text-white px-5 py-2.5 rounded-xl font-black text-xs uppercase shadow transition">
+                                    <i class="fa-solid fa-save mr-1.5"></i> Simpan Data Salah Penyiapan
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Baris 2: Riwayat 2 Kolom (Kiri = Salah Muat, Kanan = Salah Penyiapan) -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                    <!-- RIWAYAT KIRI: SALAH MUAT -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-orange-500">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
+                            <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider">Riwayat Salah Muat</h3>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="date" id="filter-salahmuat-tgl" onchange="renderTabelRiwayatSalahMuatTersaring()" title="Cari berdasarkan Tanggal DO" class="px-2.5 py-1.5 text-[11px] font-bold text-slate-800 border border-orange-300 rounded-lg bg-white focus:outline-none focus:border-orange-500">
+                                <input type="text" id="filter-salahmuat-cari" oninput="renderTabelRiwayatSalahMuatTersaring()" placeholder="Cari Tujuan, No. DO/DN atau Checker..." class="w-44 sm:w-52 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal focus:outline-none focus:border-orange-500">
+                                <button type="button" onclick="resetFilterRiwayatSalahMuat()" class="px-2.5 py-1.5 text-[10px] font-black text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 border border-slate-200 rounded-lg transition">Reset</button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto max-h-[420px] overflow-y-auto miui-custom-scroll">
+                            <table class="w-full text-left border-collapse text-[11px]">
+                                <thead>
+                                    <tr class="bg-orange-100 text-slate-700 uppercase font-black sticky top-0 z-10">
+                                        <th class="p-2 border text-center bg-orange-100">NO</th>
+                                        <th class="p-2 border bg-orange-100">TGL DO</th>
+                                        <th class="p-2 border bg-orange-100">NO. DO/DN</th>
+                                        <th class="p-2 border bg-orange-100">TUJUAN</th>
+                                        <th class="p-2 border bg-orange-100">KODE</th>
+                                        <th class="p-2 border text-center bg-orange-100">QTY DO</th>
+                                        <th class="p-2 border text-center bg-orange-100">QTY KURANG</th>
+                                        <th class="p-2 border bg-orange-100">KETERANGAN</th>
+                                        <th class="p-2 border bg-orange-100">CHECKER</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-riwayat-salah-muat-body">
+                                    <!-- Dirender dinamis -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- RIWAYAT KANAN: SALAH PENYIAPAN -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-orange-500">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
+                            <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider">Riwayat Salah Penyiapan</h3>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="date" id="filter-salahsiap-tgl" onchange="renderTabelRiwayatSalahSiapTersaring()" title="Cari berdasarkan Tanggal Penyiapan" class="px-2.5 py-1.5 text-[11px] font-bold text-slate-800 border border-orange-300 rounded-lg bg-white focus:outline-none focus:border-orange-500">
+                                <input type="text" id="filter-salahsiap-cari" oninput="renderTabelRiwayatSalahSiapTersaring()" placeholder="Cari Tujuan, PIC Shift atau Kode..." class="w-44 sm:w-52 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal focus:outline-none focus:border-orange-500">
+                                <button type="button" onclick="resetFilterRiwayatSalahSiap()" class="px-2.5 py-1.5 text-[10px] font-black text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 border border-slate-200 rounded-lg transition">Reset</button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto max-h-[420px] overflow-y-auto miui-custom-scroll">
+                            <table class="w-full text-left border-collapse text-[11px]">
+                                <thead>
+                                    <tr class="bg-orange-100 text-slate-700 uppercase font-black sticky top-0 z-10">
+                                        <th class="p-2 border text-center bg-orange-100">NO</th>
+                                        <th class="p-2 border bg-orange-100">TGL SIAP</th>
+                                        <th class="p-2 border bg-orange-100">PIC SHIFT</th>
+                                        <th class="p-2 border bg-orange-100">TUJUAN</th>
+                                        <th class="p-2 border bg-orange-100">KODE</th>
+                                        <th class="p-2 border text-center bg-orange-100">QTY +</th>
+                                        <th class="p-2 border text-center bg-orange-100">QTY -</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-riwayat-salah-siap-body">
+                                    <!-- Dirender dinamis -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
             <!-- ================= SLIDE 1: TROBEL ================= -->
-            <div class="w-1/2 flex-shrink-0 p-4 space-y-4 overflow-y-auto max-h-full">
+            <div class="w-1/3 flex-shrink-0 p-4 space-y-4 overflow-y-auto max-h-full">
                 
                 <!-- Panel Atas: Input Form DO Trobel (2 Kolom) -->
                 <div class="bg-white p-5 rounded-2xl shadow-sm border border-orange-500 space-y-4">
@@ -237,7 +465,7 @@
             </div>
 
             <!-- ================= SLIDE 2: KLAIM ================= -->
-            <div class="w-1/2 flex-shrink-0 p-4 space-y-4 overflow-y-auto max-h-full">
+            <div class="w-1/3 flex-shrink-0 p-4 space-y-4 overflow-y-auto max-h-full">
                 
                 <!-- Grid Atas: Panel Input Klaim (Kiri) & Viewer Foto Bukti (Kanan) -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -332,12 +560,10 @@
                                 <span id="info-indeks-foto" class="text-[10px] font-bold text-slate-400">0 / 0</span>
                             </div>
 
-                            <!-- Container Viewer Foto Lebih Lega -->
                             <div id="container-viewer-foto" class="w-full h-56 lg:h-72 bg-slate-900 rounded-xl border border-orange-300 flex items-center justify-center relative overflow-hidden shadow-inner">
                                 <span class="viewer-placeholder-msg text-xs text-slate-400 font-medium text-center px-4">Klik salah satu riwayat di bawah untuk melihat foto bukti</span>
                             </div>
 
-                            <!-- Bar Kontrol Navigasi Kiri/Kanan & Zoom + / - di Bawah Kotak Gambar -->
                             <div id="kontrol-viewer-foto" class="mt-2 flex items-center justify-between gap-2">
                                 <button type="button" onclick="geserFotoKlaim(-1)" id="btn-prev-foto" disabled class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none text-slate-700 font-black text-xs border border-slate-300 transition shadow-sm" title="Foto Sebelumnya">
                                     <i class="fa-solid fa-arrow-left"></i>
