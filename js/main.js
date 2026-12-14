@@ -4689,6 +4689,404 @@ window.resetFormSolar = function() {
 };
 
 
+// ==========================================
+// MODAL & CETAK LAPORAN SOLAR FORKLIFT
+// ==========================================
+
+function ekstrakDataRiwayatSolarDariDOM(containerId, jenisUnit) {
+    const container = document.getElementById(containerId);
+    if (!container) return [];
+
+    const hasil = [];
+    // Ambil tiap kartu riwayat di dalam containerHistoriNissan / containerHistoriToyota
+    Array.from(container.children).forEach((card) => {
+        const teks = (card.innerText || '').trim();
+        if (!teks || /memuat riwayat|belum ada/i.test(teks)) return;
+
+        // Pola tanggal DD-MM-YYYY atau DD/MM/YYYY
+        const mTgl = teks.match(/(\d{2})[-\/](\d{2})[-\/](\d{4})/);
+        const mQty = teks.match(/QTY\s*:\s*([0-9]+(?:\.[0-9]+)?)/i);
+        const mHm = teks.match(/Jam\s*Kerja\s*:\s*([0-9]+(?:\.[0-9]+)?)/i);
+        const mPakai = teks.match(/Pemakaian\s*:\s*([0-9]+(?:\.[0-9]+)?)/i);
+
+        if (mTgl) {
+            const tglYmd = `${mTgl[3]}-${mTgl[2]}-${mTgl[1]}`;
+            const tglDmy = `${mTgl[1]}-${mTgl[2]}-${mTgl[3]}`;
+            hasil.push({
+                unit: jenisUnit,
+                tanggalYmd: tglYmd,
+                tanggalDmy: tglDmy,
+                qty: mQty ? parseFloat(mQty[1]) : 1,
+                hm: mHm ? parseFloat(mHm[1]) : 0,
+                pemakaian: mPakai ? parseFloat(mPakai[1]) : 0
+            });
+        }
+    });
+
+    return hasil;
+}
+
+function ambilSemuaDataSolarTerstruktur() {
+    // Jika Anda menyimpan cache global (misal window.cacheSolarNissan / window.cacheSolarToyota),
+    // kode tetap kompatibel dan otomatis fallback membaca dari panel riwayat yang aktif.
+    const nissan = Array.isArray(window.cacheSolarNissan) && window.cacheSolarNissan.length
+        ? window.cacheSolarNissan
+        : ekstrakDataRiwayatSolarDariDOM('containerHistoriNissan', 'NISSAN');
+
+    const toyota = Array.isArray(window.cacheSolarToyota) && window.cacheSolarToyota.length
+        ? window.cacheSolarToyota
+        : ekstrakDataRiwayatSolarDariDOM('containerHistoriToyota', 'TOYOTA');
+
+    return { nissan, toyota };
+}
+
+window.bukaModalLaporanSolar = function() {
+    const modal = document.getElementById('modalLaporanSolar');
+    if (!modal) return;
+
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+
+    const elBulan = document.getElementById('lapSolarBulan');
+    const elTahun = document.getElementById('lapSolarTahun');
+    const elDari = document.getElementById('lapSolarTglDari');
+    const elSampai = document.getElementById('lapSolarTglSampai');
+
+    if (elBulan && !elBulan.value) elBulan.value = `${yyyy}-${mm}`;
+    if (elTahun && !elTahun.value) elTahun.value = `${yyyy}`;
+    if (elDari && !elDari.value) elDari.value = `${yyyy}-${mm}-01`;
+    if (elSampai && !elSampai.value) elSampai.value = `${yyyy}-${mm}-${dd}`;
+
+    ubahModePeriodeLaporanSolar();
+    modal.classList.remove('hidden');
+};
+
+window.ubahModePeriodeLaporanSolar = function() {
+    const mode = document.getElementById('lapSolarModePeriode')?.value || 'BULAN';
+    document.getElementById('wrapLapSolarBulan')?.classList.toggle('hidden', mode !== 'BULAN');
+    document.getElementById('wrapLapSolarTahun')?.classList.toggle('hidden', mode !== 'TAHUN');
+    document.getElementById('wrapLapSolarTanggal')?.classList.toggle('hidden', mode !== 'TANGGAL');
+    renderPreviewLaporanSolar();
+};
+
+function filterDataSolarSesuaiPeriode(list) {
+    const mode = document.getElementById('lapSolarModePeriode')?.value || 'BULAN';
+    const valBulan = document.getElementById('lapSolarBulan')?.value || '';
+    const valTahun = (document.getElementById('lapSolarTahun')?.value || '').trim();
+    const valDari = document.getElementById('lapSolarTglDari')?.value || '';
+    const valSampai = document.getElementById('lapSolarTglSampai')?.value || '';
+
+    return (list || [])
+        .filter((item) => {
+            const tgl = item.tanggalYmd || '';
+            if (!tgl) return false;
+            if (mode === 'BULAN' && valBulan) return tgl.startsWith(valBulan);
+            if (mode === 'TAHUN' && valTahun) return tgl.startsWith(valTahun);
+            if (mode === 'TANGGAL') {
+                if (valDari && tgl < valDari) return false;
+                if (valSampai && tgl > valSampai) return false;
+                return true;
+            }
+            return true; // SEMUA
+        })
+        .sort((a, b) => (a.tanggalYmd || '').localeCompare(b.tanggalYmd || ''));
+}
+
+function getLabelPeriodeLaporanSolar() {
+    const mode = document.getElementById('lapSolarModePeriode')?.value || 'BULAN';
+    if (mode === 'BULAN') {
+        const val = document.getElementById('lapSolarBulan')?.value || '';
+        if (!val) return 'Semua Bulan';
+        const [y, m] = val.split('-');
+        const namaBulan = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'][Number(m) - 1] || m;
+        return `PERIODE BULAN ${namaBulan} ${y}`;
+    }
+    if (mode === 'TAHUN') {
+        const val = document.getElementById('lapSolarTahun')?.value || '';
+        return `PERIODE TAHUN ${val}`;
+    }
+    if (mode === 'TANGGAL') {
+        const dari = (document.getElementById('lapSolarTglDari')?.value || '').split('-').reverse().join('/');
+        const sampai = (document.getElementById('lapSolarTglSampai')?.value || '').split('-').reverse().join('/');
+        return `PERIODE ${dari || '-'} S/D ${sampai || '-'}`;
+    }
+    return 'SEMUA PERIODE';
+}
+
+function renderBarisTabelLaporanSolar(tbodyId, dataList) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return { totalQty: 0, totalPakai: 0 };
+
+    if (!dataList.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-slate-400 italic">Tidak ada data pengisian solar pada periode ini.</td></tr>`;
+        return { totalQty: 0, totalPakai: 0 };
+    }
+
+    let totalQty = 0;
+    let totalPakai = 0;
+
+    const rowsHtml = dataList.map((item, idx) => {
+        const qty = Number(item.qty) || 0;
+        const hm = Number(item.hm) || 0;
+        const pakai = Number(item.pemakaian) || 0;
+        totalQty += qty;
+        totalPakai += pakai;
+
+        return `
+            <tr class="border-b hover:bg-slate-50">
+                <td class="p-2 border text-center font-bold text-slate-600">${idx + 1}</td>
+                <td class="p-2 border text-center font-semibold text-slate-800">${item.tanggalDmy}</td>
+                <td class="p-2 border text-center font-bold text-slate-800">${qty}</td>
+                <td class="p-2 border text-right font-bold text-slate-800">${hm.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                <td class="p-2 border text-right font-black text-orange-700">${pakai.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+            </tr>
+        `;
+    }).join('');
+
+    const avgPakai = dataList.length ? (totalPakai / dataList.length) : 0;
+
+    tbody.innerHTML = rowsHtml + `
+        <tr class="bg-slate-100 font-black text-slate-800">
+            <td colspan="2" class="p-2 border text-right uppercase">Total / Rata-rata:</td>
+            <td class="p-2 border text-center text-orange-700">${totalQty} Jerigen</td>
+            <td class="p-2 border text-right text-slate-500">-</td>
+            <td class="p-2 border text-right text-blue-700">${totalPakai.toFixed(1)} Jam (Avg: ${avgPakai.toFixed(1)})</td>
+        </tr>
+    `;
+
+    return { totalQty, totalPakai };
+}
+
+window.renderPreviewLaporanSolar = function() {
+    const unit = document.getElementById('lapSolarUnit')?.value || 'ALL';
+    const { nissan, toyota } = ambilSemuaDataSolarTerstruktur();
+
+    const dataNissan = filterDataSolarSesuaiPeriode(nissan);
+    const dataToyota = filterDataSolarSesuaiPeriode(toyota);
+
+    const tampilNissan = (unit === 'ALL' || unit === 'NISSAN');
+    const tampilToyota = (unit === 'ALL' || unit === 'TOYOTA');
+
+    document.getElementById('boxPreviewNissan')?.classList.toggle('hidden', !tampilNissan);
+    document.getElementById('boxPreviewToyota')?.classList.toggle('hidden', !tampilToyota);
+
+    document.getElementById('badgePreviewNissan').textContent = `${dataNissan.length} Data`;
+    document.getElementById('badgePreviewToyota').textContent = `${dataToyota.length} Data`;
+
+    const sumN = tampilNissan ? renderBarisTabelLaporanSolar('tbodyLaporanNissan', dataNissan) : { totalQty: 0, totalPakai: 0 };
+    const sumT = tampilToyota ? renderBarisTabelLaporanSolar('tbodyLaporanToyota', dataToyota) : { totalQty: 0, totalPakai: 0 };
+
+    const totalTransaksi = (tampilNissan ? dataNissan.length : 0) + (tampilToyota ? dataToyota.length : 0);
+    const totalQty = sumN.totalQty + sumT.totalQty;
+    const totalPakai = sumN.totalPakai + sumT.totalPakai;
+    const avgAll = totalTransaksi > 0 ? (totalPakai / totalTransaksi) : 0;
+
+    document.getElementById('lapSolarSumTransaksi').textContent = `${totalTransaksi} Kali`;
+    document.getElementById('lapSolarSumQty').textContent = `${totalQty} Jerigen`;
+    document.getElementById('lapSolarSumPakai').textContent = `${totalPakai.toFixed(1)} Jam`;
+    document.getElementById('lapSolarAvgPakai').textContent = `${avgAll.toFixed(1)} Jam/Isi`;
+};
+
+window.cetakLaporanSolarSekarang = function() {
+    const unit = document.getElementById('lapSolarUnit')?.value || 'ALL';
+    const labelPeriode = getLabelPeriodeLaporanSolar();
+    const { nissan, toyota } = ambilSemuaDataSolarTerstruktur();
+
+    const dataNissan = filterDataSolarSesuaiPeriode(nissan);
+    const dataToyota = filterDataSolarSesuaiPeriode(toyota);
+
+    const tampilNissan = (unit === 'ALL' || unit === 'NISSAN');
+    const tampilToyota = (unit === 'ALL' || unit === 'TOYOTA');
+
+    const hitungStatUnit = (list) => {
+        let qty = 0;
+        let pakai = 0;
+        (list || []).forEach((it) => {
+            qty += Number(it.qty) || 0;
+            pakai += Number(it.pemakaian) || 0;
+        });
+        return { count: (list || []).length, qty, pakai };
+    };
+
+    const stN = tampilNissan ? hitungStatUnit(dataNissan) : { count: 0, qty: 0, pakai: 0 };
+    const stT = tampilToyota ? hitungStatUnit(dataToyota) : { count: 0, qty: 0, pakai: 0 };
+
+    const totalTransaksi = stN.count + stT.count;
+    const totalQty = stN.qty + stT.qty;
+    const totalPakai = stN.pakai + stT.pakai;
+    const avgPakai = totalTransaksi > 0 ? (totalPakai / totalTransaksi) : 0;
+
+    const buatTabelPrint = (judul, list) => {
+        if (!list.length) {
+            return `
+                <div class="section">
+                    <h4>${judul}</h4>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:36px;">No</th>
+                                <th>Tanggal Isi</th>
+                                <th>Qty (Jerigen)</th>
+                                <th>Jam Kerja (HM)</th>
+                                <th>Pemakaian (Jam)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="5" style="text-align:center;font-style:italic;color:#666;">Tidak ada data pada periode ini.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        let tQty = 0;
+        let tPakai = 0;
+        const rows = list.map((it, i) => {
+            tQty += Number(it.qty) || 0;
+            tPakai += Number(it.pemakaian) || 0;
+            return `
+                <tr>
+                    <td style="text-align:center;">${i + 1}</td>
+                    <td style="text-align:center;">${it.tanggalDmy}</td>
+                    <td style="text-align:center;">${it.qty}</td>
+                    <td style="text-align:center;">${Number(it.hm).toFixed(1)}</td>
+                    <td style="text-align:center;font-weight:bold;">${Number(it.pemakaian).toFixed(1)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        const avg = (tPakai / list.length).toFixed(1);
+
+        return `
+            <div class="section">
+                <h4>${judul} (${list.length} Kali Pengisian)</h4>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:36px;">No</th>
+                            <th>Tanggal Isi</th>
+                            <th>Qty (Jerigen)</th>
+                            <th>Jam Kerja (HM)</th>
+                            <th>Pemakaian (Jam)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rows}
+                        <tr class="total-row">
+                            <td colspan="2" style="text-align:right;">TOTAL / RATA-RATA</td>
+                            <td style="text-align:center;">${tQty} Jerigen</td>
+                            <td style="text-align:center;">-</td>
+                            <td style="text-align:center;">${tPakai.toFixed(1)} Jam (Rata-Rata: ${avg})</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        `;
+    };
+
+    const tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (!win) return;
+
+    win.document.write(`
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+            <meta charset="UTF-8">
+            <title>Laporan Solar Forklift - ${labelPeriode}</title>
+            <style>
+                @page { size: A4 portrait; margin: 14mm; }
+                body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 11px; margin: 0; }
+                .header { text-align: center; border-bottom: 2px solid #222; padding-bottom: 8px; margin-bottom: 14px; }
+                .header h2 { margin: 0; font-size: 15px; letter-spacing: 0.5px; }
+                .header p { margin: 3px 0 0; font-size: 11px; font-weight: bold; color: #444; }
+                .section { margin-bottom: 14px; }
+                .section h4 { margin: 0 0 6px; font-size: 12px; background: #f1f5f9; padding: 5px 8px; border-left: 4px solid #f97316; }
+                table { width: 100%; border-collapse: collapse; }
+                th, td { border: 1px solid #444; padding: 5px 7px; }
+                th { background: #e2e8f0; font-size: 10px; text-transform: uppercase; }
+                .total-row td { background: #f8fafc; font-weight: bold; }
+                .footer-wrapper { margin-top: 16px; page-break-inside: avoid; }
+                .summary-grid { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+                .summary-box { flex: 1; border: 1px solid #94a3b8; border-radius: 6px; padding: 6px 8px; background: #f8fafc; }
+                .summary-label { font-size: 9px; font-weight: bold; text-transform: uppercase; color: #475569; }
+                .summary-val { font-size: 12px; font-weight: bold; color: #0f172a; margin-top: 2px; }
+                .summary-val.orange { color: #c2410c; }
+                .summary-val.blue { color: #1d4ed8; }
+                .summary-val.green { color: #047857; }
+                .tgl-cetak-bar { text-align: right; margin-bottom: 10px; padding-right: 18px; font-size: 11px; }
+                .ttd-grid { display: flex; justify-content: space-between; align-items: flex-start; text-align: center; gap: 16px; }
+                .ttd-col { flex: 1; }
+                .ttd-label { font-weight: normal; }
+                .ttd-space { height: 52px; }
+                .ttd-nama { font-weight: bold; }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <h2>LAPORAN PEMAKAIAN SOLAR FORKLIFT (WH-2)</h2>
+                <p>${labelPeriode}</p>
+            </div>
+            ${tampilNissan ? buatTabelPrint('FORKLIFT NISSAN', dataNissan) : ''}
+            ${tampilToyota ? buatTabelPrint('FORKLIFT TOYOTA', dataToyota) : ''}
+            <div class="footer-wrapper">
+                <div class="summary-grid">
+                    <div class="summary-box">
+                        <div class="summary-label">Total Transaksi</div>
+                        <div class="summary-val">${totalTransaksi} Kali</div>
+                    </div>
+                    <div class="summary-box">
+                        <div class="summary-label">Total Isi Solar</div>
+                        <div class="summary-val orange">${totalQty} Jerigen</div>
+                    </div>
+                    <div class="summary-box">
+                        <div class="summary-label">Total Jam Kerja</div>
+                        <div class="summary-val blue">${totalPakai.toFixed(1)} Jam</div>
+                    </div>
+                    <div class="summary-box">
+                        <div class="summary-label">Rata-Rata Pemakaian</div>
+                        <div class="summary-val green">${avgPakai.toFixed(1)} Jam/Isi</div>
+                    </div>
+                </div>
+                <div class="tgl-cetak-bar">Semarang, ${tglCetak}</div>
+                <div class="ttd-grid">
+                    <div class="ttd-col">
+                        <div class="ttd-label">Dibuat Oleh,</div>
+                        <div class="ttd-space"></div>
+                        <div class="ttd-nama">( Admin WH-2 )</div>
+                    </div>
+                    <div class="ttd-col">
+                        <div class="ttd-label">PIC Teknik,</div>
+                        <div class="ttd-space"></div>
+                        <div class="ttd-nama">( .............................. )</div>
+                    </div>
+                    <div class="ttd-col">
+                        <div class="ttd-label">Mengetahui,</div>
+                        <div class="ttd-space"></div>
+                        <div class="ttd-nama">( Kepala Gudang )</div>
+                    </div>
+                </div>
+            </div>
+            <script>
+                function tutupJendelaCetak() {
+                    try { window.close(); } catch (e) {}
+                }
+                window.onafterprint = tutupJendelaCetak;
+                window.onload = function() {
+                    window.focus();
+                    window.print();
+                    setTimeout(tutupJendelaCetak, 400);
+                };
+            <\/script>
+        </body>
+        </html>
+    `);
+    win.document.close();
+};
+
+
 
 
 
