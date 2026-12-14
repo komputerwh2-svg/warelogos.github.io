@@ -1432,7 +1432,13 @@
                     <h3 class="text-white font-bold text-xs tracking-wide flex items-center gap-2 uppercase">
                         <i class="fa-solid fa-gas-pump text-orange-400 text-sm"></i> ISI SOLAR FORKLIFT
                     </h3>
-                    <button onclick="tutupModal('modalFormSolar')" class="text-white hover:text-red-400 font-bold text-lg leading-none">✕</button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="bukaModalLaporanSolar()" title="Cetak Laporan Solar Nissan & Toyota" class="px-2.5 py-1 rounded bg-orange-500 hover:bg-orange-600 text-white font-bold text-[10px] tracking-wide flex items-center gap-1.5 shadow transition active:scale-95">
+                            <i class="fa-solid fa-print text-[10px]"></i>
+                            <span>Laporan</span>
+                        </button>
+                        <button type="button" onclick="tutupModal('modalFormSolar')" class="text-white hover:text-red-400 font-bold text-lg leading-none px-1">✕</button>
+                    </div>
                 </div>
 
                 <!-- Body Form Input -->
@@ -1507,7 +1513,149 @@
                     <div class="text-center text-xs text-slate-400 py-6 italic">Memuat riwayat Toyota...</div>
                 </div>
             </div>
+        </div>
 
+        <!-- MODAL CETAK LAPORAN SOLAR FORKLIFT (NISSAN & TOYOTA) -->
+        <div id="modalLaporanSolar" class="hidden fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-[60] p-3 select-none animate-fade-in">
+            <div class="bg-[#e4e4e4] w-full max-w-4xl rounded-[14px] shadow-2xl border border-[#b2b2b2] flex flex-col font-sans text-slate-800 overflow-hidden max-h-[90vh]">
+                
+                <!-- Header Modal Laporan -->
+                <div class="bg-gradient-to-b from-[#323232] to-[#202020] px-4 py-3 flex items-center justify-between border-b border-[#151515] shrink-0">
+                    <h3 class="text-white font-bold text-xs tracking-wide flex items-center gap-2 uppercase">
+                        <i class="fa-solid fa-file-lines text-orange-400 text-sm"></i> LAPORAN PEMAKAIAN SOLAR FORKLIFT
+                    </h3>
+                    <button type="button" onclick="tutupModal('modalLaporanSolar')" class="text-white hover:text-red-400 font-bold text-lg leading-none px-1">✕</button>
+                </div>
+
+                <!-- Filter Unit & Periode -->
+                <div class="p-3.5 bg-[#dcdcdc] border-b border-[#c4c4c4] shrink-0 space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <!-- Pilih Unit Forklift -->
+                        <div>
+                            <label class="text-[10px] font-black text-slate-600 uppercase block mb-1">Unit Forklift:</label>
+                            <select id="lapSolarUnit" onchange="renderPreviewLaporanSolar()" class="w-full bg-white border border-[#b8b8b8] rounded py-1.5 px-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-orange-500">
+                                <option value="ALL">SEMUA UNIT (NISSAN & TOYOTA)</option>
+                                <option value="NISSAN">FORKLIFT NISSAN</option>
+                                <option value="TOYOTA">FORKLIFT TOYOTA</option>
+                            </select>
+                        </div>
+
+                        <!-- Jenis Filter Periode -->
+                        <div>
+                            <label class="text-[10px] font-black text-slate-600 uppercase block mb-1">Filter Periode:</label>
+                            <select id="lapSolarModePeriode" onchange="ubahModePeriodeLaporanSolar()" class="w-full bg-white border border-[#b8b8b8] rounded py-1.5 px-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-orange-500">
+                                <option value="BULAN">PER BULAN</option>
+                                <option value="TANGGAL">RENTANG TANGGAL</option>
+                                <option value="TAHUN">PER TAHUN</option>
+                                <option value="SEMUA">SEMUA DATA</option>
+                            </select>
+                        </div>
+
+                        <!-- Input Bulan (Default Aktif) -->
+                        <div id="wrapLapSolarBulan">
+                            <label class="text-[10px] font-black text-slate-600 uppercase block mb-1">Pilih Bulan:</label>
+                            <input type="month" id="lapSolarBulan" onchange="renderPreviewLaporanSolar()" class="w-full bg-white border border-[#b8b8b8] rounded py-1.5 px-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-orange-500">
+                        </div>
+
+                        <!-- Input Tahun -->
+                        <div id="wrapLapSolarTahun" class="hidden">
+                            <label class="text-[10px] font-black text-slate-600 uppercase block mb-1">Pilih Tahun:</label>
+                            <input type="number" id="lapSolarTahun" min="2020" max="2099" onchange="renderPreviewLaporanSolar()" class="w-full bg-white border border-[#b8b8b8] rounded py-1.5 px-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-orange-500">
+                        </div>
+
+                        <!-- Input Rentang Tanggal -->
+                        <div id="wrapLapSolarTanggal" class="hidden sm:col-span-2 grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] font-black text-slate-600 uppercase block mb-1">Dari Tanggal:</label>
+                                <input type="date" id="lapSolarTglDari" onchange="renderPreviewLaporanSolar()" class="w-full bg-white border border-[#b8b8b8] rounded py-1.5 px-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-orange-500">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-slate-600 uppercase block mb-1">Sampai Tanggal:</label>
+                                <input type="date" id="lapSolarTglSampai" onchange="renderPreviewLaporanSolar()" class="w-full bg-white border border-[#b8b8b8] rounded py-1.5 px-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-orange-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Cepat -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                        <div class="bg-white border border-slate-300 rounded-lg px-3 py-1.5">
+                            <div class="text-[9px] font-black text-slate-500 uppercase">Total Transaksi</div>
+                            <div id="lapSolarSumTransaksi" class="text-sm font-black text-slate-800">0 Kali</div>
+                        </div>
+                        <div class="bg-white border border-slate-300 rounded-lg px-3 py-1.5">
+                            <div class="text-[9px] font-black text-slate-500 uppercase">Total Isi Solar</div>
+                            <div id="lapSolarSumQty" class="text-sm font-black text-orange-600">0 Jerigen</div>
+                        </div>
+                        <div class="bg-white border border-slate-300 rounded-lg px-3 py-1.5">
+                            <div class="text-[9px] font-black text-slate-500 uppercase">Total Jam Kerja</div>
+                            <div id="lapSolarSumPakai" class="text-sm font-black text-blue-700">0.0 Jam</div>
+                        </div>
+                        <div class="bg-white border border-slate-300 rounded-lg px-3 py-1.5">
+                            <div class="text-[9px] font-black text-slate-500 uppercase">Rata-Rata Pemakaian</div>
+                            <div id="lapSolarAvgPakai" class="text-sm font-black text-emerald-700">0.0 Jam/Isi</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Area Preview Tabel Laporan -->
+                <div class="p-3.5 overflow-y-auto flex-1 bg-[#ededed] miui-custom-scroll space-y-4" id="previewLaporanSolarContainer">
+                    <!-- Section Nissan -->
+                    <div id="boxPreviewNissan" class="bg-white rounded-xl border border-slate-300 overflow-hidden shadow-xs">
+                        <div class="bg-amber-50 px-3.5 py-2 border-b border-amber-200 flex items-center justify-between">
+                            <span class="text-xs font-black text-amber-900 flex items-center gap-1.5">
+                                <i class="fa-solid fa-truck-monster text-amber-600"></i> LAPORAN FORKLIFT NISSAN
+                            </span>
+                            <span id="badgePreviewNissan" class="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-2 py-0.5 rounded border border-amber-300">0 Data</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-[11px]">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-700 uppercase font-black border-b">
+                                        <th class="p-2 border text-center w-10">No</th>
+                                        <th class="p-2 border text-center">Tanggal Isi</th>
+                                        <th class="p-2 border text-center">Qty (Jerigen)</th>
+                                        <th class="p-2 border text-center">Jam Kerja (HM)</th>
+                                        <th class="p-2 border text-center">Pemakaian (Jam)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyLaporanNissan"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Section Toyota -->
+                    <div id="boxPreviewToyota" class="bg-white rounded-xl border border-slate-300 overflow-hidden shadow-xs">
+                        <div class="bg-blue-50 px-3.5 py-2 border-b border-blue-200 flex items-center justify-between">
+                            <span class="text-xs font-black text-blue-900 flex items-center gap-1.5">
+                                <i class="fa-solid fa-truck-pickup text-blue-600"></i> LAPORAN FORKLIFT TOYOTA
+                            </span>
+                            <span id="badgePreviewToyota" class="text-[10px] font-extrabold text-blue-800 bg-blue-100 px-2 py-0.5 rounded border border-blue-300">0 Data</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-[11px]">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-700 uppercase font-black border-b">
+                                        <th class="p-2 border text-center w-10">No</th>
+                                        <th class="p-2 border text-center">Tanggal Isi</th>
+                                        <th class="p-2 border text-center">Qty (Jerigen)</th>
+                                        <th class="p-2 border text-center">Jam Kerja (HM)</th>
+                                        <th class="p-2 border text-center">Pemakaian (Jam)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyLaporanToyota"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Tombol Cetak & Tutup -->
+                <div class="grid border-t border-[#d0d0d0] bg-[#dbdbdb]">
+                    <button type="button" onclick="cetakLaporanSolarSekarang()" class="py-3 text-[13px] font-bold text-white bg-gradient-to-b from-amber-500 to-orange-600 border-r border-orange-700 transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] hover:from-amber-600 hover:to-orange-700 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-print"></i> Cetak Laporan
+                    </button>
+                </div>
+
+            </div>
         </div>
     </div>
 
