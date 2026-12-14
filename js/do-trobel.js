@@ -3300,7 +3300,7 @@ function renderTabelRiwayatSalahMuatTersaring() {
         const qKurang = Number(item.qty_kurang ?? item.qty) || 0;
 
         return `
-            <tr class="hover:bg-orange-50/50 transition border-b">
+            <tr onclick="bukaModalEditSalahMuat('${escapeJsStrTrobel(item.id)}')" title="Klik baris untuk edit/hapus" class="hover:bg-orange-50/70 cursor-pointer transition border-b">
                 <td class="p-2 border text-center font-bold text-slate-600">${idx + 1}</td>
                 <td class="p-2 border text-center font-semibold text-slate-800">${tglFormatted}</td>
                 <td class="p-2 border font-bold text-orange-600">${escapeHtmlCctv(item.no_dn || '-')}</td>
@@ -3538,7 +3538,7 @@ function renderTabelRiwayatSalahSiapTersaring() {
         const qMinus = Number(item.qty_minus) || 0;
 
         return `
-            <tr class="hover:bg-orange-50/50 transition border-b">
+            <tr onclick="bukaModalEditSalahSiap('${escapeJsStrTrobel(item.id)}')" title="Klik baris untuk edit/hapus" class="hover:bg-orange-50/70 cursor-pointer transition border-b">
                 <td class="p-2 border text-center font-bold text-slate-600">${idx + 1}</td>
                 <td class="p-2 border text-center font-semibold text-slate-800">${tglFormatted}</td>
                 <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.pic_shift || '-')}</td>
@@ -3567,3 +3567,711 @@ function renderRiwayatSalahPenyiapan() {
         renderTabelRiwayatSalahSiapTersaring();
     });
 }
+
+
+// ==========================================
+// FITUR EDIT & HAPUS SALAH MUAT / SALAH PENYIAPAN
+// ==========================================
+let stateEditSalah = {
+    mode: null, // 'MUAT' | 'SIAP'
+    originalId: null,
+    timestamp: null,
+    items: []
+};
+
+function escapeJsStrTrobel(val) {
+    return String(val || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+window.handlePilihKodeBarangEditSalah = function(mode, kodeInput) {
+    const cleanKode = (kodeInput || '').trim().toUpperCase();
+    const displayId = mode === 'SIAP' ? 'edit-salahsiap-nama-barang-display' : 'edit-salahmuat-nama-barang-display';
+    const el = document.getElementById(displayId);
+    if (el) {
+        const nama = masterBarangCacheTrobel[cleanKode] || '';
+        el.textContent = nama ? `[ ${nama} ]` : '';
+        el.title = nama;
+    }
+};
+
+window.tutupModalEditSalah = function() {
+    const modal = document.getElementById('modal-edit-salah-muat');
+    if (modal) modal.classList.add('hidden');
+    stateEditSalah = { mode: null, originalId: null, timestamp: null, items: [] };
+};
+
+function renderDaftarItemEditSalah() {
+    if (stateEditSalah.mode === 'MUAT') {
+        const container = document.getElementById('edit-container-list-salah-muat');
+        if (!container) return;
+        if (!stateEditSalah.items.length) {
+            container.innerHTML = `<div class="text-slate-400 italic text-center py-1">Belum ada item</div>`;
+            return;
+        }
+        container.innerHTML = stateEditSalah.items.map((item, idx) => `
+            <div class="flex justify-between items-center bg-orange-50/80 p-1.5 rounded border border-orange-200">
+                <div class="truncate pr-2">
+                    <span class="font-bold text-slate-800">${escapeHtmlCctv(item.kode)}</span>
+                    <span class="text-slate-500 text-[10px]">${item.nama ? '- ' + escapeHtmlCctv(item.nama) : ''}</span>
+                    <span class="ml-2 px-1.5 py-0.5 bg-slate-200 text-slate-800 rounded font-black text-[9px]">DO: ${Number(item.qty_do) || 0}</span>
+                    <span class="ml-1 px-1.5 py-0.5 bg-orange-200 text-orange-800 rounded font-black text-[9px]">Kurang: ${Number(item.qty_kurang ?? item.qty) || 0}</span>
+                </div>
+                <button type="button" onclick="hapusItemEditSalah(${idx})" class="px-2 py-0.5 bg-red-100 hover:bg-red-200 text-red-600 rounded font-black text-[10px]">
+                    Hapus
+                </button>
+            </div>
+        `).join('');
+    } else if (stateEditSalah.mode === 'SIAP') {
+        const container = document.getElementById('edit-container-list-salah-siap');
+        if (!container) return;
+        if (!stateEditSalah.items.length) {
+            container.innerHTML = `<div class="text-slate-400 italic text-center py-1">Belum ada item</div>`;
+            return;
+        }
+        container.innerHTML = stateEditSalah.items.map((item, idx) => `
+            <div class="flex justify-between items-center bg-orange-50/80 p-1.5 rounded border border-orange-200">
+                <div class="truncate pr-2">
+                    <span class="font-bold text-slate-800">${escapeHtmlCctv(item.kode)}</span>
+                    <span class="text-slate-500 text-[10px]">${item.nama ? '- ' + escapeHtmlCctv(item.nama) : ''}</span>
+                    <span class="ml-2 px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-black text-[9px]">+${Number(item.qty_plus) || 0}</span>
+                    <span class="ml-1 px-1.5 py-0.5 bg-red-100 text-red-800 rounded font-black text-[9px]">-${Number(item.qty_minus) || 0}</span>
+                </div>
+                <button type="button" onclick="hapusItemEditSalah(${idx})" class="px-2 py-0.5 bg-red-100 hover:bg-red-200 text-red-600 rounded font-black text-[10px]">
+                    Hapus
+                </button>
+            </div>
+        `).join('');
+    }
+}
+
+window.hapusItemEditSalah = function(index) {
+    stateEditSalah.items.splice(index, 1);
+    renderDaftarItemEditSalah();
+};
+
+window.tambahItemEditSalahMuat = function() {
+    const elKode = document.getElementById('edit-salahmuat-kode');
+    const elDo = document.getElementById('edit-salahmuat-qty-do');
+    const elKurang = document.getElementById('edit-salahmuat-qty-kurang');
+    const elNama = document.getElementById('edit-salahmuat-nama-barang-display');
+
+    const kode = (elKode?.value || '').trim().toUpperCase();
+    const qtyDo = parseInt(elDo?.value || '0', 10) || 0;
+    const qtyKurang = parseInt(elKurang?.value || '0', 10) || 0;
+    const nama = elNama?.textContent ? elNama.textContent.replace(/^\[|\]$/g, '').trim() : (masterBarangCacheTrobel[kode] || '');
+
+    if (!kode) {
+        notifyKlaim('Pilih atau ketik Kode Barang terlebih dahulu!');
+        elKode?.focus();
+        return;
+    }
+    if (qtyDo <= 0 && qtyKurang <= 0) {
+        notifyKlaim('Isi Qty DO atau Qty Kurang minimal salah satu lebih dari 0!');
+        elKurang?.focus();
+        return;
+    }
+
+    stateEditSalah.items.push({ kode, nama, qty_do: qtyDo, qty_kurang: qtyKurang, qty: qtyKurang });
+    if (elKode) elKode.value = '';
+    if (elDo) elDo.value = '';
+    if (elKurang) elKurang.value = '';
+    if (elNama) { elNama.textContent = ''; elNama.title = ''; }
+    renderDaftarItemEditSalah();
+};
+
+window.tambahItemEditSalahSiap = function() {
+    const elKode = document.getElementById('edit-salahsiap-kode');
+    const elPlus = document.getElementById('edit-salahsiap-qty-plus');
+    const elMinus = document.getElementById('edit-salahsiap-qty-minus');
+    const elNama = document.getElementById('edit-salahsiap-nama-barang-display');
+
+    const kode = (elKode?.value || '').trim().toUpperCase();
+    const qtyPlus = parseInt(elPlus?.value || '0', 10) || 0;
+    const qtyMinus = parseInt(elMinus?.value || '0', 10) || 0;
+    const nama = elNama?.textContent ? elNama.textContent.replace(/^\[|\]$/g, '').trim() : (masterBarangCacheTrobel[kode] || '');
+
+    if (!kode) {
+        notifyKlaim('Pilih atau ketik Kode Barang terlebih dahulu!');
+        elKode?.focus();
+        return;
+    }
+    if (qtyPlus <= 0 && qtyMinus <= 0) {
+        notifyKlaim('Isi Qty + atau Qty - minimal salah satu lebih dari 0!');
+        elPlus?.focus();
+        return;
+    }
+
+    stateEditSalah.items.push({ kode, nama, qty_plus: qtyPlus, qty_minus: qtyMinus });
+    if (elKode) elKode.value = '';
+    if (elPlus) elPlus.value = '';
+    if (elMinus) elMinus.value = '';
+    if (elNama) { elNama.textContent = ''; elNama.title = ''; }
+    renderDaftarItemEditSalah();
+};
+
+window.bukaModalEditSalahMuat = function(idUnik) {
+    const item = cacheRiwayatSalahMuat?.[idUnik];
+    if (!item) return;
+
+    stateEditSalah = {
+        mode: 'MUAT',
+        originalId: idUnik,
+        timestamp: item.timestamp || Date.now(),
+        items: [{
+            kode: (item.kode_barang || '').toUpperCase(),
+            nama: item.nama_barang || masterBarangCacheTrobel[(item.kode_barang || '').toUpperCase()] || '',
+            qty_do: Number(item.qty_do) || 0,
+            qty_kurang: Number(item.qty_kurang ?? item.qty) || 0,
+            qty: Number(item.qty_kurang ?? item.qty) || 0
+        }]
+    };
+
+    document.getElementById('modal-edit-salah-judul').textContent = 'EDIT DATA SALAH MUAT';
+    document.getElementById('modal-edit-salah-subjudul').textContent = `ID: ${item.id_unik || idUnik}`;
+    document.getElementById('edit-salah-section-muat').classList.remove('hidden');
+    document.getElementById('edit-salah-section-siap').classList.add('hidden');
+
+    document.getElementById('edit-salahmuat-tgl-do').value = item.tgl_do || '';
+    document.getElementById('edit-salahmuat-no-dn').value = item.no_dn || '';
+    document.getElementById('edit-salahmuat-tujuan').value = item.tujuan || '';
+    document.getElementById('edit-salahmuat-keterangan').value = item.keterangan || '';
+    document.getElementById('edit-salahmuat-checker').value = item.checker || '';
+    document.getElementById('edit-salahmuat-kode').value = '';
+    document.getElementById('edit-salahmuat-qty-do').value = '';
+    document.getElementById('edit-salahmuat-qty-kurang').value = '';
+    document.getElementById('edit-salahmuat-nama-barang-display').textContent = '';
+
+    renderDaftarItemEditSalah();
+    document.getElementById('modal-edit-salah-muat').classList.remove('hidden');
+};
+
+window.bukaModalEditSalahSiap = function(idUnik) {
+    const item = cacheRiwayatSalahSiap?.[idUnik];
+    if (!item) return;
+
+    stateEditSalah = {
+        mode: 'SIAP',
+        originalId: idUnik,
+        timestamp: item.timestamp || Date.now(),
+        items: [{
+            kode: (item.kode_barang || '').toUpperCase(),
+            nama: item.nama_barang || masterBarangCacheTrobel[(item.kode_barang || '').toUpperCase()] || '',
+            qty_plus: Number(item.qty_plus) || 0,
+            qty_minus: Number(item.qty_minus) || 0
+        }]
+    };
+
+    document.getElementById('modal-edit-salah-judul').textContent = 'EDIT DATA SALAH PENYIAPAN';
+    document.getElementById('modal-edit-salah-subjudul').textContent = `ID: ${item.id_unik || idUnik}`;
+    document.getElementById('edit-salah-section-siap').classList.remove('hidden');
+    document.getElementById('edit-salah-section-muat').classList.add('hidden');
+
+    document.getElementById('edit-salahsiap-tgl').value = item.tgl_penyiapan || '';
+    document.getElementById('edit-salahsiap-pic-shift').value = item.pic_shift || '';
+    document.getElementById('edit-salahsiap-tujuan').value = item.tujuan || '';
+    document.getElementById('edit-salahsiap-kode').value = '';
+    document.getElementById('edit-salahsiap-qty-plus').value = '';
+    document.getElementById('edit-salahsiap-qty-minus').value = '';
+    document.getElementById('edit-salahsiap-nama-barang-display').textContent = '';
+
+    renderDaftarItemEditSalah();
+    document.getElementById('modal-edit-salah-muat').classList.remove('hidden');
+};
+
+window.simpanPerubahanEditSalah = async function() {
+    if (!stateEditSalah.mode || !stateEditSalah.originalId) return;
+
+    if (stateEditSalah.mode === 'MUAT') {
+        const tglDo = document.getElementById('edit-salahmuat-tgl-do')?.value || '';
+        const noDn = (document.getElementById('edit-salahmuat-no-dn')?.value || '').trim().toUpperCase();
+        const tujuan = (document.getElementById('edit-salahmuat-tujuan')?.value || '').trim().toUpperCase();
+        const keterangan = (document.getElementById('edit-salahmuat-keterangan')?.value || '').trim().toUpperCase();
+        const checker = (document.getElementById('edit-salahmuat-checker')?.value || '').trim().toUpperCase();
+
+        if (!tglDo || !noDn || !tujuan) {
+            notifyKlaim('Tanggal DO, No. DN/DO, dan Tujuan wajib diisi!');
+            return;
+        }
+        if (!stateEditSalah.items.length) {
+            notifyKlaim('Minimal harus ada 1 item barang!');
+            return;
+        }
+
+        const dbRef = getSalahMuatDbRef();
+        if (!dbRef) return;
+
+        try {
+            const baseTs = stateEditSalah.timestamp || Date.now();
+            const newIds = [];
+
+            for (let i = 0; i < stateEditSalah.items.length; i++) {
+                const it = stateEditSalah.items[i];
+                const ts = i === 0 ? baseTs : (baseTs + i);
+                const newId = buatIdSalahSeragam(tglDo, tujuan, ts, it.kode);
+                const qDo = Number(it.qty_do) || 0;
+                const qKurang = Number(it.qty_kurang ?? it.qty) || 0;
+
+                await dbRef.child(newId).set({
+                    id_unik: newId,
+                    tgl_do: tglDo,
+                    no_dn: noDn,
+                    tujuan: tujuan,
+                    keterangan: keterangan,
+                    checker: checker,
+                    kode_barang: it.kode,
+                    nama_barang: it.nama || masterBarangCacheTrobel[it.kode] || '',
+                    qty_do: qDo,
+                    qty_kurang: qKurang,
+                    qty: qKurang,
+                    timestamp: ts
+                });
+                newIds.push(newId);
+            }
+
+            if (!newIds.includes(stateEditSalah.originalId)) {
+                await dbRef.child(stateEditSalah.originalId).remove();
+            }
+
+            notifyKlaim('Perubahan data Salah Muat berhasil disimpan!');
+            tutupModalEditSalah();
+        } catch (err) {
+            console.error('Gagal menyimpan edit Salah Muat:', err);
+            notifyKlaim('Gagal menyimpan perubahan data Salah Muat.');
+        }
+    } else if (stateEditSalah.mode === 'SIAP') {
+        const tglSiap = document.getElementById('edit-salahsiap-tgl')?.value || '';
+        const picShift = (document.getElementById('edit-salahsiap-pic-shift')?.value || '').trim().toUpperCase();
+        const tujuan = (document.getElementById('edit-salahsiap-tujuan')?.value || '').trim().toUpperCase();
+
+        if (!tglSiap || !tujuan) {
+            notifyKlaim('Tanggal Penyiapan dan Tujuan wajib diisi!');
+            return;
+        }
+        if (!stateEditSalah.items.length) {
+            notifyKlaim('Minimal harus ada 1 item barang!');
+            return;
+        }
+
+        const dbRef = getSalahSiapDbRef();
+        if (!dbRef) return;
+
+        try {
+            const baseTs = stateEditSalah.timestamp || Date.now();
+            const newIds = [];
+
+            for (let i = 0; i < stateEditSalah.items.length; i++) {
+                const it = stateEditSalah.items[i];
+                const ts = i === 0 ? baseTs : (baseTs + i);
+                const newId = buatIdSalahSeragam(tglSiap, tujuan, ts, it.kode);
+
+                await dbRef.child(newId).set({
+                    id_unik: newId,
+                    tgl_penyiapan: tglSiap,
+                    pic_shift: picShift,
+                    tujuan: tujuan,
+                    kode_barang: it.kode,
+                    nama_barang: it.nama || masterBarangCacheTrobel[it.kode] || '',
+                    qty_plus: Number(it.qty_plus) || 0,
+                    qty_minus: Number(it.qty_minus) || 0,
+                    timestamp: ts
+                });
+                newIds.push(newId);
+            }
+
+            if (!newIds.includes(stateEditSalah.originalId)) {
+                await dbRef.child(stateEditSalah.originalId).remove();
+            }
+
+            notifyKlaim('Perubahan data Salah Penyiapan berhasil disimpan!');
+            tutupModalEditSalah();
+        } catch (err) {
+            console.error('Gagal menyimpan edit Salah Penyiapan:', err);
+            notifyKlaim('Gagal menyimpan perubahan data Salah Penyiapan.');
+        }
+    }
+};
+
+window.hapusDataEditSalah = async function() {
+    if (!stateEditSalah.mode || !stateEditSalah.originalId) return;
+    if (!confirm('Yakin ingin menghapus data ini secara permanen?')) return;
+
+    const dbRef = stateEditSalah.mode === 'SIAP' ? getSalahSiapDbRef() : getSalahMuatDbRef();
+    if (!dbRef) return;
+
+    try {
+        await dbRef.child(stateEditSalah.originalId).remove();
+        notifyKlaim('Data berhasil dihapus!');
+        tutupModalEditSalah();
+    } catch (err) {
+        console.error('Gagal menghapus data:', err);
+        notifyKlaim('Terjadi kesalahan saat menghapus data.');
+    }
+};
+
+
+function normalisasiTglKeInputDate(tglStr) {
+    const raw = (tglStr || '').trim();
+    if (!raw) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    const matchSlash = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (matchSlash) return `${matchSlash[3]}-${matchSlash[2]}-${matchSlash[1]}`;
+    const matchDash = raw.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    if (matchDash) return `${matchDash[3]}-${matchDash[2]}-${matchDash[1]}`;
+    return raw;
+}
+
+window.bukaModalEditSalahSiap = function(idUnik) {
+    const item = cacheRiwayatSalahSiap?.[idUnik];
+    if (!item) return;
+
+    const kodeClean = (item.kode_barang || '').toUpperCase();
+    stateEditSalah = {
+        mode: 'SIAP',
+        originalId: idUnik,
+        timestamp: item.timestamp || Date.now(),
+        items: [{
+            kode: kodeClean,
+            nama: item.nama_barang || masterBarangCacheTrobel[kodeClean] || '',
+            qty_plus: Number(item.qty_plus) || 0,
+            qty_minus: Number(item.qty_minus) || 0
+        }]
+    };
+
+    document.getElementById('modal-edit-salah-judul').textContent = 'EDIT DATA SALAH PENYIAPAN';
+    document.getElementById('modal-edit-salah-subjudul').textContent = `ID: ${item.id_unik || idUnik}`;
+    document.getElementById('edit-salah-section-siap').classList.remove('hidden');
+    document.getElementById('edit-salah-section-muat').classList.add('hidden');
+
+    document.getElementById('edit-salahsiap-tgl').value = normalisasiTglKeInputDate(item.tgl_penyiapan);
+    document.getElementById('edit-salahsiap-pic-shift').value = item.pic_shift || '';
+    document.getElementById('edit-salahsiap-tujuan').value = item.tujuan || '';
+    document.getElementById('edit-salahsiap-kode').value = '';
+    document.getElementById('edit-salahsiap-qty-plus').value = '';
+    document.getElementById('edit-salahsiap-qty-minus').value = '';
+    document.getElementById('edit-salahsiap-nama-barang-display').textContent = '';
+
+    renderDaftarItemEditSalah();
+    document.getElementById('modal-edit-salah-muat').classList.remove('hidden');
+};
+
+
+
+// ==========================================
+// MODAL REKAP FREKUENSI CHECKER SALAH MUAT
+// ==========================================
+const DAFTAR_CHECKER_SALAH_MUAT = ['FARIN', 'WAHYUDI', 'ENNY', 'ARIF', 'ASEP'];
+
+function parseTanggalLokalYmd(tglStr) {
+    if (!tglStr) return null;
+    const raw = String(tglStr).trim();
+    let y, m, d;
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+        [y, m, d] = raw.split('-').map(Number);
+    } else if (/^\d{2}\/\d{2}\/\d{4}$/.test(raw)) {
+        [d, m, y] = raw.split('/').map(Number);
+    } else if (/^\d{2}-\d{2}-\d{4}$/.test(raw)) {
+        [d, m, y] = raw.split('-').map(Number);
+    } else {
+        return null;
+    }
+
+    const dt = new Date(y, m - 1, d);
+    return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
+function getAwalMingguSenin(dateObj) {
+    const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+    const day = d.getDay(); // 0 = Minggu, 1 = Senin ... 6 = Sabtu
+    const diff = day === 0 ? -6 : 1 - day;
+    d.setDate(d.getDate() + diff);
+    d.setHours(0, 0, 0, 0);
+    return d;
+}
+
+function isiDropdownCheckerRekap() {
+    const select = document.getElementById('rekap-checker-select');
+    if (!select) return;
+
+    const nilaiSebelumnya = select.value;
+    const setChecker = new Set(DAFTAR_CHECKER_SALAH_MUAT);
+
+    Object.values(cacheRiwayatSalahMuat || {}).forEach((item) => {
+        const nama = (item?.checker || '').trim().toUpperCase();
+        if (nama) setChecker.add(nama);
+    });
+
+    const daftarUrut = Array.from(setChecker);
+    select.innerHTML = `<option value="">-- SEMUA CHECKER --</option>` + daftarUrut.map((nama) =>
+        `<option value="${escapeHtmlCctv(nama)}">${escapeHtmlCctv(nama)}</option>`
+    ).join('');
+
+    if (nilaiSebelumnya && daftarUrut.includes(nilaiSebelumnya)) {
+        select.value = nilaiSebelumnya;
+    }
+}
+
+window.bukaModalRekapCheckerSalahMuat = function() {
+    const modal = document.getElementById('modal-rekap-checker-salahmuat');
+    if (!modal) return;
+
+    const elAcuan = document.getElementById('rekap-checker-tgl-acuan');
+    if (elAcuan && !elAcuan.value) {
+        const filterTgl = document.getElementById('filter-salahmuat-tgl')?.value;
+        elAcuan.value = filterTgl || new Date().toISOString().split('T')[0];
+    }
+
+    isiDropdownCheckerRekap();
+    renderRekapCheckerSalahMuat();
+    modal.classList.remove('hidden');
+};
+
+window.tutupModalRekapCheckerSalahMuat = function() {
+    const modal = document.getElementById('modal-rekap-checker-salahmuat');
+    if (modal) modal.classList.add('hidden');
+};
+
+window.renderRekapCheckerSalahMuat = function() {
+    const tbody = document.getElementById('rekap-checker-tabel-body');
+    const narasiEl = document.getElementById('rekap-checker-narasi');
+    if (!tbody || !narasiEl) return;
+
+    const checkerDipilih = (document.getElementById('rekap-checker-select')?.value || '').trim().toUpperCase();
+    const acuanStr = document.getElementById('rekap-checker-tgl-acuan')?.value || new Date().toISOString().split('T')[0];
+    const acuanDate = parseTanggalLokalYmd(acuanStr) || new Date();
+
+    const awalMinggu = getAwalMingguSenin(acuanDate);
+    const akhirMinggu = new Date(awalMinggu.getFullYear(), awalMinggu.getMonth(), awalMinggu.getDate() + 6, 23, 59, 59, 999);
+
+    const tahunAcuan = acuanDate.getFullYear();
+    const bulanAcuan = acuanDate.getMonth();
+
+    const semuaData = Object.entries(cacheRiwayatSalahMuat || {}).map(([id, val]) => ({ id, ...val }));
+
+    const tersaring = semuaData
+        .filter((it) => {
+            if (!checkerDipilih) return true;
+            return (it.checker || '').trim().toUpperCase() === checkerDipilih;
+        })
+        .sort((a, b) => {
+            const tglA = parseTglDoKeAngka(a.tgl_do);
+            const tglB = parseTglDoKeAngka(b.tgl_do);
+            if (tglB !== tglA) return tglB - tglA;
+            return (b.timestamp || 0) - (a.timestamp || 0);
+        });
+
+    let freqMinggu = 0;
+    let freqBulan = 0;
+    let freqTahun = 0;
+    let totalQtyMinggu = 0;
+    let totalQtyBulan = 0;
+    let totalQtyTahun = 0;
+
+    tersaring.forEach((it) => {
+        const dt = parseTanggalLokalYmd(it.tgl_do);
+        const qKurang = Number(it.qty_kurang ?? it.qty) || 0;
+        if (!dt) return;
+
+        if (dt.getFullYear() === tahunAcuan) {
+            freqTahun += 1;
+            totalQtyTahun += qKurang;
+
+            if (dt.getMonth() === bulanAcuan) {
+                freqBulan += 1;
+                totalQtyBulan += qKurang;
+            }
+        }
+
+        if (dt >= awalMinggu && dt <= akhirMinggu) {
+            freqMinggu += 1;
+            totalQtyMinggu += qKurang;
+        }
+    });
+
+    const labelNama = checkerDipilih ? `Checker ${checkerDipilih}` : 'Semua Checker';
+    narasiEl.innerHTML =
+        `<span class="text-orange-700 font-black">${escapeHtmlCctv(labelNama)}</span> melakukan kesalahan muat sebanyak ` +
+        `<span class="px-1.5 py-0.5 rounded bg-orange-200 text-orange-900 font-black">${freqMinggu}x</span> di minggu ini, ` +
+        `<span class="px-1.5 py-0.5 rounded bg-orange-200 text-orange-900 font-black">${freqBulan}x</span> di bulan ini, dan ` +
+        `<span class="px-1.5 py-0.5 rounded bg-orange-200 text-orange-900 font-black">${freqTahun}x</span> di tahun ini ` +
+        `(total <span class="font-black">${tersaring.length}x</span> seluruh riwayat).`;
+
+    document.getElementById('rekap-checker-minggu').textContent = `${freqMinggu}x`;
+    document.getElementById('rekap-checker-bulan').textContent = `${freqBulan}x`;
+    document.getElementById('rekap-checker-tahun').textContent = `${freqTahun}x`;
+
+    document.getElementById('rekap-checker-minggu-sub').textContent = `Qty Kurang: ${totalQtyMinggu}`;
+    document.getElementById('rekap-checker-bulan-sub').textContent = `Qty Kurang: ${totalQtyBulan}`;
+    document.getElementById('rekap-checker-tahun-sub').textContent = `Qty Kurang: ${totalQtyTahun}`;
+
+    if (!tersaring.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="p-3 text-center text-slate-400 italic">Tidak ada data salah muat untuk pilihan ini.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = tersaring.map((item, idx) => {
+        const tglFormatted = item.tgl_do ? item.tgl_do.split('-').reverse().join('/') : '-';
+        const qKurang = Number(item.qty_kurang ?? item.qty) || 0;
+
+        return `
+            <tr class="hover:bg-orange-50/60 transition border-b">
+                <td class="p-2 border text-center font-bold text-slate-600">${idx + 1}</td>
+                <td class="p-2 border text-center font-semibold text-slate-800">${tglFormatted}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.checker || '-')}</td>
+                <td class="p-2 border font-bold text-orange-600">${escapeHtmlCctv(item.no_dn || '-')}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.tujuan || '-')}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.kode_barang || '-')}</td>
+                <td class="p-2 border text-center font-black text-orange-700">${qKurang}</td>
+                <td class="p-2 border font-semibold text-slate-700">${escapeHtmlCctv(item.keterangan || '-')}</td>
+            </tr>
+        `;
+    }).join('');
+};
+
+
+
+// ==========================================
+// MODAL REKAP FREKUENSI PIC SHIFT SALAH PENYIAPAN
+// ==========================================
+function isiDropdownPicRekap() {
+    const select = document.getElementById('rekap-pic-select');
+    if (!select) return;
+
+    const nilaiSebelumnya = select.value;
+    const setPic = new Set();
+
+    Object.values(cacheRiwayatSalahSiap || {}).forEach((item) => {
+        const nama = (item?.pic_shift || '').trim().toUpperCase();
+        if (nama) setPic.add(nama);
+    });
+
+    const daftarUrut = Array.from(setPic).sort();
+    select.innerHTML = `<option value="">-- SEMUA PIC SHIFT --</option>` + daftarUrut.map((nama) =>
+        `<option value="${escapeHtmlCctv(nama)}">${escapeHtmlCctv(nama)}</option>`
+    ).join('');
+
+    if (nilaiSebelumnya && daftarUrut.includes(nilaiSebelumnya)) {
+        select.value = nilaiSebelumnya;
+    }
+}
+
+window.bukaModalRekapPicSalahSiap = function() {
+    const modal = document.getElementById('modal-rekap-pic-salahsiap');
+    if (!modal) return;
+
+    const elAcuan = document.getElementById('rekap-pic-tgl-acuan');
+    if (elAcuan && !elAcuan.value) {
+        const filterTgl = document.getElementById('filter-salahsiap-tgl')?.value;
+        elAcuan.value = filterTgl || new Date().toISOString().split('T')[0];
+    }
+
+    isiDropdownPicRekap();
+    renderRekapPicSalahSiap();
+    modal.classList.remove('hidden');
+};
+
+window.tutupModalRekapPicSalahSiap = function() {
+    const modal = document.getElementById('modal-rekap-pic-salahsiap');
+    if (modal) modal.classList.add('hidden');
+};
+
+window.renderRekapPicSalahSiap = function() {
+    const tbody = document.getElementById('rekap-pic-tabel-body');
+    const narasiEl = document.getElementById('rekap-pic-narasi');
+    if (!tbody || !narasiEl) return;
+
+    const picDipilih = (document.getElementById('rekap-pic-select')?.value || '').trim().toUpperCase();
+    const acuanStr = document.getElementById('rekap-pic-tgl-acuan')?.value || new Date().toISOString().split('T')[0];
+    const acuanDate = parseTanggalLokalYmd(acuanStr) || new Date();
+
+    const awalMinggu = getAwalMingguSenin(acuanDate);
+    const akhirMinggu = new Date(awalMinggu.getFullYear(), awalMinggu.getMonth(), awalMinggu.getDate() + 6, 23, 59, 59, 999);
+
+    const tahunAcuan = acuanDate.getFullYear();
+    const bulanAcuan = acuanDate.getMonth();
+
+    const semuaData = Object.entries(cacheRiwayatSalahSiap || {}).map(([id, val]) => ({ id, ...val }));
+
+    const tersaring = semuaData
+        .filter((it) => {
+            if (!picDipilih) return true;
+            return (it.pic_shift || '').trim().toUpperCase() === picDipilih;
+        })
+        .sort((a, b) => {
+            const tglA = parseTglDoKeAngka(a.tgl_penyiapan);
+            const tglB = parseTglDoKeAngka(b.tgl_penyiapan);
+            if (tglB !== tglA) return tglB - tglA;
+            return (b.timestamp || 0) - (a.timestamp || 0);
+        });
+
+    let freqMinggu = 0;
+    let freqBulan = 0;
+    let freqTahun = 0;
+    let plusMinggu = 0, minusMinggu = 0;
+    let plusBulan = 0, minusBulan = 0;
+    let plusTahun = 0, minusTahun = 0;
+
+    tersaring.forEach((it) => {
+        const dt = parseTanggalLokalYmd(it.tgl_penyiapan);
+        const qPlus = Number(it.qty_plus) || 0;
+        const qMinus = Number(it.qty_minus) || 0;
+        if (!dt) return;
+
+        if (dt.getFullYear() === tahunAcuan) {
+            freqTahun += 1;
+            plusTahun += qPlus;
+            minusTahun += qMinus;
+
+            if (dt.getMonth() === bulanAcuan) {
+                freqBulan += 1;
+                plusBulan += qPlus;
+                minusBulan += qMinus;
+            }
+        }
+
+        if (dt >= awalMinggu && dt <= akhirMinggu) {
+            freqMinggu += 1;
+            plusMinggu += qPlus;
+            minusMinggu += qMinus;
+        }
+    });
+
+    const labelNama = picDipilih ? `PIC Shift ${picDipilih}` : 'Semua PIC Shift';
+    narasiEl.innerHTML =
+        `<span class="text-orange-700 font-black">${escapeHtmlCctv(labelNama)}</span> melakukan salah penyiapan sebanyak ` +
+        `<span class="px-1.5 py-0.5 rounded bg-orange-200 text-orange-900 font-black">${freqMinggu}x</span> di minggu ini, ` +
+        `<span class="px-1.5 py-0.5 rounded bg-orange-200 text-orange-900 font-black">${freqBulan}x</span> di bulan ini, dan ` +
+        `<span class="px-1.5 py-0.5 rounded bg-orange-200 text-orange-900 font-black">${freqTahun}x</span> di tahun ini ` +
+        `(total <span class="font-black">${tersaring.length}x</span> seluruh riwayat).`;
+
+    document.getElementById('rekap-pic-minggu').textContent = `${freqMinggu}x`;
+    document.getElementById('rekap-pic-bulan').textContent = `${freqBulan}x`;
+    document.getElementById('rekap-pic-tahun').textContent = `${freqTahun}x`;
+
+    document.getElementById('rekap-pic-minggu-sub').textContent = `Qty +${plusMinggu} / -${minusMinggu}`;
+    document.getElementById('rekap-pic-bulan-sub').textContent = `Qty +${plusBulan} / -${minusBulan}`;
+    document.getElementById('rekap-pic-tahun-sub').textContent = `Qty +${plusTahun} / -${minusTahun}`;
+
+    if (!tersaring.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-slate-400 italic">Tidak ada data salah penyiapan untuk pilihan ini.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = tersaring.map((item, idx) => {
+        const tglFormatted = item.tgl_penyiapan ? item.tgl_penyiapan.split('-').reverse().join('/') : '-';
+        const qPlus = Number(item.qty_plus) || 0;
+        const qMinus = Number(item.qty_minus) || 0;
+
+        return `
+            <tr class="hover:bg-orange-50/60 transition border-b">
+                <td class="p-2 border text-center font-bold text-slate-600">${idx + 1}</td>
+                <td class="p-2 border text-center font-semibold text-slate-800">${tglFormatted}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.pic_shift || '-')}</td>
+                <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.tujuan || '-')}</td>
+                <td class="p-2 border font-bold text-orange-600">${escapeHtmlCctv(item.kode_barang || '-')}</td>
+                <td class="p-2 border text-center font-black text-emerald-700">${qPlus > 0 ? '+' + qPlus : '-'}</td>
+                <td class="p-2 border text-center font-black text-red-700">${qMinus > 0 ? '-' + qMinus : '-'}</td>
+            </tr>
+        `;
+    }).join('');
+};
