@@ -214,6 +214,10 @@
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
                             <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider">Riwayat Salah Muat</h3>
                             <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="bukaModalRekapCheckerSalahMuat()" class="px-2.5 py-1.5 text-[11px] font-black text-orange-700 hover:text-white bg-orange-50 hover:bg-orange-600 border border-orange-300 rounded-lg transition flex items-center gap-1.5 shadow-2xs">
+                                    <i class="fa-solid fa-user-check text-[10px]"></i>
+                                    <span>Rekap Checker</span>
+                                </button>
                                 <input type="date" id="filter-salahmuat-tgl" onchange="renderTabelRiwayatSalahMuatTersaring()" title="Cari berdasarkan Tanggal DO" class="px-2.5 py-1.5 text-[11px] font-bold text-slate-800 border border-orange-300 rounded-lg bg-white focus:outline-none focus:border-orange-500">
                                 <input type="text" id="filter-salahmuat-cari" oninput="renderTabelRiwayatSalahMuatTersaring()" placeholder="Cari Tujuan, No. DO/DN atau Checker..." class="w-44 sm:w-52 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal focus:outline-none focus:border-orange-500">
                                 <button type="button" onclick="resetFilterRiwayatSalahMuat()" class="px-2.5 py-1.5 text-[10px] font-black text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 border border-slate-200 rounded-lg transition">Reset</button>
@@ -246,6 +250,10 @@
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
                             <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider">Riwayat Salah Penyiapan</h3>
                             <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="bukaModalRekapPicSalahSiap()" class="px-2.5 py-1.5 text-[11px] font-black text-orange-700 hover:text-white bg-orange-50 hover:bg-orange-600 border border-orange-300 rounded-lg transition flex items-center gap-1.5 shadow-2xs">
+                                    <i class="fa-solid fa-users-gear text-[10px]"></i>
+                                    <span>Rekap PIC</span>
+                                </button>
                                 <input type="date" id="filter-salahsiap-tgl" onchange="renderTabelRiwayatSalahSiapTersaring()" title="Cari berdasarkan Tanggal Penyiapan" class="px-2.5 py-1.5 text-[11px] font-bold text-slate-800 border border-orange-300 rounded-lg bg-white focus:outline-none focus:border-orange-500">
                                 <input type="text" id="filter-salahsiap-cari" oninput="renderTabelRiwayatSalahSiapTersaring()" placeholder="Cari Tujuan, PIC Shift atau Kode..." class="w-44 sm:w-52 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal focus:outline-none focus:border-orange-500">
                                 <button type="button" onclick="resetFilterRiwayatSalahSiap()" class="px-2.5 py-1.5 text-[10px] font-black text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 border border-slate-200 rounded-lg transition">Reset</button>
@@ -661,6 +669,322 @@
                 </div>
             </div>
 
+        </div>
+    </div>
+
+    <!-- MODAL EDIT SALAH MUAT & SALAH PENYIAPAN -->
+    <div id="modal-edit-salah-muat" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-orange-500 overflow-hidden my-auto">
+            <!-- Header Modal -->
+            <div class="bg-slate-800 px-5 py-3.5 flex items-center justify-between">
+                <div>
+                    <h3 id="modal-edit-salah-judul" class="text-xs sm:text-sm font-black text-white uppercase tracking-wider">
+                        EDIT DATA SALAH MUAT
+                    </h3>
+                    <div id="modal-edit-salah-subjudul" class="text-[11px] font-bold text-orange-300 mt-0.5">
+                        ID: -
+                    </div>
+                </div>
+                <button type="button" onclick="tutupModalEditSalah()" class="text-white hover:text-red-400 font-bold text-lg">✕</button>
+            </div>
+
+            <!-- Body Modal -->
+            <div class="p-4 sm:p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                <!-- Bagian 1A: Form Edit SALAH MUAT -->
+                <div id="edit-salah-section-muat" class="bg-slate-50 p-4 rounded-xl border border-orange-200 space-y-3">
+                    <div class="text-[11px] font-black text-orange-600 uppercase tracking-wide">
+                        1. IDENTITAS DO, CHECKER & KETERANGAN (SALAH MUAT)
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tanggal DO</label>
+                            <input type="date" id="edit-salahmuat-tgl-do" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">No. DN / DO</label>
+                            <input type="text" id="edit-salahmuat-no-dn" oninput="this.value = this.value.toUpperCase()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tujuan</label>
+                            <input type="text" id="edit-salahmuat-tujuan" list="list-master-tujuan" oninput="this.value = this.value.toUpperCase()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Keterangan</label>
+                            <input type="text" id="edit-salahmuat-keterangan" list="list-template-ket-salah-muat" oninput="this.value = this.value.toUpperCase()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Checker</label>
+                            <input type="text" id="edit-salahmuat-checker" list="list-template-checker-salah-muat" oninput="this.value = this.value.toUpperCase()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                        </div>
+                    </div>
+
+                    <!-- Sub-panel Item Salah Muat -->
+                    <div class="p-3 bg-orange-50/70 rounded-xl border border-orange-200 space-y-2">
+                        <div class="grid grid-cols-12 gap-2 items-end">
+                            <div class="col-span-6">
+                                <div class="flex items-center gap-1.5 mb-1">
+                                    <label class="text-[9px] font-black text-slate-500 uppercase">Kode Barang</label>
+                                    <span id="edit-salahmuat-nama-barang-display" class="text-[10px] font-black text-orange-600 uppercase truncate"></span>
+                                </div>
+                                <input type="text" id="edit-salahmuat-kode" list="listMasterKodeBarang" oninput="this.value = this.value.toUpperCase(); handlePilihKodeBarangEditSalah('MUAT', this.value)" placeholder="Kode barang..." class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                            </div>
+                            <div class="col-span-2">
+                                <label class="text-[9px] font-black text-slate-600 uppercase block mb-1">Qty DO</label>
+                                <input type="number" id="edit-salahmuat-qty-do" min="0" placeholder="0" class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                            </div>
+                            <div class="col-span-2">
+                                <label class="text-[9px] font-black text-orange-700 uppercase block mb-1">Qty Kurang</label>
+                                <input type="number" id="edit-salahmuat-qty-kurang" min="0" placeholder="0" class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                            </div>
+                            <div class="col-span-2">
+                                <button type="button" onclick="tambahItemEditSalahMuat()" class="w-full h-[34px] bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-black text-[10px] uppercase shadow transition">
+                                    + Tambah
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="text-[10px] font-black text-slate-600 uppercase mb-1">Daftar Item Salah Muat:</div>
+                            <div id="edit-container-list-salah-muat" class="max-h-32 overflow-y-auto space-y-1 bg-white p-2 rounded-lg border border-orange-200 text-[11px]"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bagian 1B: Form Edit SALAH PENYIAPAN -->
+                <div id="edit-salah-section-siap" class="hidden bg-slate-50 p-4 rounded-xl border border-orange-200 space-y-3">
+                    <div class="text-[11px] font-black text-orange-600 uppercase tracking-wide">
+                        1. IDENTITAS PENYIAPAN & SELISIH QTY (+ / -)
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tanggal Penyiapan</label>
+                            <input type="date" id="edit-salahsiap-tgl" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">PIC Shift</label>
+                            <input type="text" id="edit-salahsiap-pic-shift" list="list-template-pic-shift" oninput="this.value = this.value.toUpperCase()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tujuan</label>
+                            <input type="text" id="edit-salahsiap-tujuan" list="list-master-tujuan" oninput="this.value = this.value.toUpperCase()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                        </div>
+                    </div>
+
+                    <!-- Sub-panel Item Salah Penyiapan -->
+                    <div class="p-3 bg-orange-50/70 rounded-xl border border-orange-200 space-y-2">
+                        <div class="grid grid-cols-12 gap-2 items-end">
+                            <div class="col-span-6">
+                                <div class="flex items-center gap-1.5 mb-1">
+                                    <label class="text-[9px] font-black text-slate-500 uppercase">Kode Barang</label>
+                                    <span id="edit-salahsiap-nama-barang-display" class="text-[10px] font-black text-orange-600 uppercase truncate"></span>
+                                </div>
+                                <input type="text" id="edit-salahsiap-kode" list="listMasterKodeBarang" oninput="this.value = this.value.toUpperCase(); handlePilihKodeBarangEditSalah('SIAP', this.value)" placeholder="Kode barang..." class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                            </div>
+                            <div class="col-span-2">
+                                <label class="text-[9px] font-black text-emerald-700 uppercase block mb-1">Qty +</label>
+                                <input type="number" id="edit-salahsiap-qty-plus" min="0" placeholder="0" class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                            </div>
+                            <div class="col-span-2">
+                                <label class="text-[9px] font-black text-red-700 uppercase block mb-1">Qty -</label>
+                                <input type="number" id="edit-salahsiap-qty-minus" min="0" placeholder="0" class="w-full p-1.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                            </div>
+                            <div class="col-span-2">
+                                <button type="button" onclick="tambahItemEditSalahSiap()" class="w-full h-[34px] bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-black text-[10px] uppercase shadow transition">
+                                    + Tambah
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="text-[10px] font-black text-slate-600 uppercase mb-1">Daftar Item Salah Penyiapan:</div>
+                            <div id="edit-container-list-salah-siap" class="max-h-32 overflow-y-auto space-y-1 bg-white p-2 rounded-lg border border-orange-200 text-[11px]"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Modal -->
+            <div class="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onclick="hapusDataEditSalah()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase shadow transition">
+                    Hapus Data
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="tutupModalEditSalah()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-black text-xs uppercase transition">
+                        Batal
+                    </button>
+                    <button type="button" onclick="simpanPerubahanEditSalah()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase shadow transition">
+                        Simpan Perubahan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- MODAL REKAP FREKUENSI KESALAHAN CHECKER (SALAH MUAT) -->
+    <div id="modal-rekap-checker-salahmuat" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-orange-500 overflow-hidden my-auto">
+            <!-- Header -->
+            <div class="bg-slate-800 px-5 py-3.5 flex items-center justify-between">
+                <div>
+                    <h3 class="text-xs sm:text-sm font-black text-white uppercase tracking-wider">
+                        REKAP FREKUENSI SALAH MUAT PER CHECKER
+                    </h3>
+                    <div class="text-[11px] font-bold text-orange-300 mt-0.5">
+                        Pantau jumlah kejadian salah muat per minggu, bulan, dan tahun
+                    </div>
+                </div>
+                <button type="button" onclick="tutupModalRekapCheckerSalahMuat()" class="text-white hover:text-red-400 font-bold text-lg">✕</button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-4 sm:p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                <!-- Filter Checker & Periode Acuan -->
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-orange-200 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <div class="sm:col-span-2">
+                        <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Pilih Nama Checker</label>
+                        <select id="rekap-checker-select" onchange="renderRekapCheckerSalahMuat()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                            <option value="">-- SEMUA CHECKER --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tanggal Acuan</label>
+                        <input type="date" id="rekap-checker-tgl-acuan" onchange="renderRekapCheckerSalahMuat()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                    </div>
+                </div>
+
+                <!-- Ringkasan Narasi -->
+                <div id="rekap-checker-narasi" class="p-3.5 rounded-xl bg-orange-50 border border-orange-300 text-xs font-bold text-slate-800 leading-relaxed">
+                    Pilih checker untuk melihat ringkasan frekuensi kesalahan.
+                </div>
+
+                <!-- 3 Kartu Frekuensi: Minggu Ini, Bulan Ini, Tahun Ini -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                        <div class="text-[10px] font-black text-slate-500 uppercase">Minggu Ini</div>
+                        <div id="rekap-checker-minggu" class="text-xl font-black text-orange-600 mt-1">0x</div>
+                        <div id="rekap-checker-minggu-sub" class="text-[10px] font-semibold text-slate-500 mt-0.5">Total item / baris DO</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                        <div class="text-[10px] font-black text-slate-500 uppercase">Bulan Ini</div>
+                        <div id="rekap-checker-bulan" class="text-xl font-black text-orange-600 mt-1">0x</div>
+                        <div id="rekap-checker-bulan-sub" class="text-[10px] font-semibold text-slate-500 mt-0.5">Total item / baris DO</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                        <div class="text-[10px] font-black text-slate-500 uppercase">Tahun Ini</div>
+                        <div id="rekap-checker-tahun" class="text-xl font-black text-orange-600 mt-1">0x</div>
+                        <div id="rekap-checker-tahun-sub" class="text-[10px] font-semibold text-slate-500 mt-0.5">Total item / baris DO</div>
+                    </div>
+                </div>
+
+                <!-- Tabel Detail Data Checker -->
+                <div>
+                    <div class="text-[10px] font-black text-slate-600 uppercase mb-1.5">Rincian Data Salah Muat</div>
+                    <div class="overflow-x-auto max-h-60 overflow-y-auto border border-orange-200 rounded-xl miui-custom-scroll">
+                        <table class="w-full text-left border-collapse text-[11px]">
+                            <thead>
+                                <tr class="bg-orange-100 text-slate-700 uppercase font-black sticky top-0 z-10">
+                                    <th class="p-2 border text-center bg-orange-100">NO</th>
+                                    <th class="p-2 border bg-orange-100">TGL DO</th>
+                                    <th class="p-2 border bg-orange-100">CHECKER</th>
+                                    <th class="p-2 border bg-orange-100">NO. DO/DN</th>
+                                    <th class="p-2 border bg-orange-100">TUJUAN</th>
+                                    <th class="p-2 border bg-orange-100">KODE</th>
+                                    <th class="p-2 border text-center bg-orange-100">KURANG</th>
+                                    <th class="p-2 border bg-orange-100">KETERANGAN</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rekap-checker-tabel-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- MODAL REKAP FREKUENSI KESALAHAN PIC SHIFT (SALAH PENYIAPAN) -->
+    <div id="modal-rekap-pic-salahsiap" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-orange-500 overflow-hidden my-auto">
+            <!-- Header -->
+            <div class="bg-slate-800 px-5 py-3.5 flex items-center justify-between">
+                <div>
+                    <h3 class="text-xs sm:text-sm font-black text-white uppercase tracking-wider">
+                        REKAP FREKUENSI SALAH PENYIAPAN PER PIC SHIFT
+                    </h3>
+                    <div class="text-[11px] font-bold text-orange-300 mt-0.5">
+                        Pantau jumlah kejadian salah penyiapan per minggu, bulan, dan tahun
+                    </div>
+                </div>
+                <button type="button" onclick="tutupModalRekapPicSalahSiap()" class="text-white hover:text-red-400 font-bold text-lg">✕</button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-4 sm:p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                <!-- Filter PIC Shift & Tanggal Acuan -->
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-orange-200 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <div class="sm:col-span-2">
+                        <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Pilih PIC Shift</label>
+                        <select id="rekap-pic-select" onchange="renderRekapPicSalahSiap()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase">
+                            <option value="">-- SEMUA PIC SHIFT --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tanggal Acuan</label>
+                        <input type="date" id="rekap-pic-tgl-acuan" onchange="renderRekapPicSalahSiap()" class="w-full p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white">
+                    </div>
+                </div>
+
+                <!-- Ringkasan Narasi -->
+                <div id="rekap-pic-narasi" class="p-3.5 rounded-xl bg-orange-50 border border-orange-300 text-xs font-bold text-slate-800 leading-relaxed">
+                    Pilih PIC Shift untuk melihat ringkasan frekuensi kesalahan.
+                </div>
+
+                <!-- 3 Kartu Frekuensi: Minggu Ini, Bulan Ini, Tahun Ini -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                        <div class="text-[10px] font-black text-slate-500 uppercase">Minggu Ini</div>
+                        <div id="rekap-pic-minggu" class="text-xl font-black text-orange-600 mt-1">0x</div>
+                        <div id="rekap-pic-minggu-sub" class="text-[10px] font-semibold text-slate-500 mt-0.5">Qty + / Qty -</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                        <div class="text-[10px] font-black text-slate-500 uppercase">Bulan Ini</div>
+                        <div id="rekap-pic-bulan" class="text-xl font-black text-orange-600 mt-1">0x</div>
+                        <div id="rekap-pic-bulan-sub" class="text-[10px] font-semibold text-slate-500 mt-0.5">Qty + / Qty -</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+                        <div class="text-[10px] font-black text-slate-500 uppercase">Tahun Ini</div>
+                        <div id="rekap-pic-tahun" class="text-xl font-black text-orange-600 mt-1">0x</div>
+                        <div id="rekap-pic-tahun-sub" class="text-[10px] font-semibold text-slate-500 mt-0.5">Qty + / Qty -</div>
+                    </div>
+                </div>
+
+                <!-- Tabel Detail Data PIC Shift -->
+                <div>
+                    <div class="text-[10px] font-black text-slate-600 uppercase mb-1.5">Rincian Data Salah Penyiapan</div>
+                    <div class="overflow-x-auto max-h-60 overflow-y-auto border border-orange-200 rounded-xl miui-custom-scroll">
+                        <table class="w-full text-left border-collapse text-[11px]">
+                            <thead>
+                                <tr class="bg-orange-100 text-slate-700 uppercase font-black sticky top-0 z-10">
+                                    <th class="p-2 border text-center bg-orange-100">NO</th>
+                                    <th class="p-2 border bg-orange-100">TGL SIAP</th>
+                                    <th class="p-2 border bg-orange-100">PIC SHIFT</th>
+                                    <th class="p-2 border bg-orange-100">TUJUAN</th>
+                                    <th class="p-2 border bg-orange-100">KODE</th>
+                                    <th class="p-2 border text-center bg-orange-100">QTY +</th>
+                                    <th class="p-2 border text-center bg-orange-100">QTY -</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rekap-pic-tabel-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
