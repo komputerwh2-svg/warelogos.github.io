@@ -78,6 +78,237 @@ window.gantiModulDoTrobel = function(mode) {
     }
 };
 
+// Fungsi Kontrol Sub-Slider antara Salah Muat, Salah Penyiapan, DO Trobel & Klaim
+const KONFIG_SLIDER_FORM_DO_TROBEL = {
+    SALAH: {
+        checkboxId: 'toggle-form-salah',
+        trackId: 'track-form-salah',
+        knobId: 'knob-form-salah',
+        labelId: 'label-slider-salah',
+        bodyId: 'body-form-salah',
+        innerId: 'inner-form-salah'
+    },
+    TROBEL: {
+        checkboxId: 'toggle-form-trobel',
+        trackId: 'track-form-trobel',
+        knobId: 'knob-form-trobel',
+        labelId: 'label-slider-trobel',
+        bodyId: 'body-form-trobel',
+        innerId: 'inner-form-trobel'
+    },
+    KLAIM: {
+        checkboxId: 'toggle-form-klaim',
+        trackId: 'track-form-klaim',
+        knobId: 'knob-form-klaim',
+        labelId: 'label-slider-klaim',
+        bodyId: 'body-form-klaim',
+        innerId: 'inner-form-klaim'
+    }
+};
+
+const timerCollapsibleDoTrobel = {};
+let viewerFotoTerbukaKarenaRiwayat = false;
+
+function sinkronVisualSliderForm(cfg, aktif) {
+    const checkbox = document.getElementById(cfg.checkboxId);
+    const trackEl = document.getElementById(cfg.trackId);
+    const knobEl = document.getElementById(cfg.knobId);
+    const labelEl = document.getElementById(cfg.labelId);
+
+    if (checkbox) checkbox.checked = Boolean(aktif);
+
+    if (trackEl) {
+        trackEl.classList.toggle('bg-orange-500', Boolean(aktif));
+        trackEl.classList.toggle('bg-slate-200', !aktif);
+    }
+
+    if (knobEl) {
+        knobEl.style.transform = aktif ? 'translateX(20px)' : 'translateX(0px)';
+    }
+
+    if (labelEl) {
+        labelEl.textContent = aktif ? 'INPUT AKTIF' : 'INPUT NONAKTIF';
+        labelEl.className = aktif
+            ? 'text-[10px] font-black text-orange-600 uppercase tracking-wider'
+            : 'text-[10px] font-black text-slate-400 uppercase tracking-wider';
+    }
+}
+
+function animasikanTinggiCollapsible(bodyEl, innerEl, key, buka, maxHeightBebasPx, cekMasihBuka) {
+    if (!bodyEl) return;
+
+    if (timerCollapsibleDoTrobel[key]) {
+        clearTimeout(timerCollapsibleDoTrobel[key]);
+        timerCollapsibleDoTrobel[key] = null;
+    }
+
+    if (buka) {
+        const tinggiKonten = innerEl ? innerEl.scrollHeight + 24 : bodyEl.scrollHeight + 24;
+        const tinggiSaatIni = bodyEl.getBoundingClientRect().height;
+        if (tinggiSaatIni === 0 || bodyEl.style.maxHeight === '0px') {
+            bodyEl.style.maxHeight = '0px';
+        }
+
+        requestAnimationFrame(() => {
+            bodyEl.style.maxHeight = `${tinggiKonten}px`;
+            bodyEl.style.opacity = '1';
+        });
+
+        timerCollapsibleDoTrobel[key] = setTimeout(() => {
+            timerCollapsibleDoTrobel[key] = null;
+            if (typeof cekMasihBuka === 'function' && cekMasihBuka()) {
+                bodyEl.style.maxHeight = `${maxHeightBebasPx}px`;
+            }
+        }, 680);
+    } else {
+        const tinggiTerukur = innerEl ? innerEl.scrollHeight + 24 : bodyEl.scrollHeight;
+        bodyEl.style.maxHeight = `${tinggiTerukur}px`;
+        bodyEl.style.opacity = '1';
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                bodyEl.style.maxHeight = '0px';
+                bodyEl.style.opacity = '0';
+            });
+        });
+    }
+}
+
+function sinkronTinggiFormKlaimDenganViewer() {
+    const checkbox = document.getElementById('toggle-form-klaim');
+    const bodyForm = document.getElementById('body-form-klaim');
+    const innerForm = document.getElementById('inner-form-klaim');
+    if (!bodyForm || !innerForm) return;
+
+    if (!checkbox || !checkbox.checked) {
+        bodyForm.style.maxHeight = '0px';
+        bodyForm.style.opacity = '0';
+        return;
+    }
+
+    bodyForm.style.maxHeight = `${innerForm.scrollHeight + 24}px`;
+    bodyForm.style.opacity = '1';
+}
+
+function sinkronAlignKartuKlaim() {
+    const panelForm = document.getElementById('panel-form-klaim');
+    const panelViewer = document.getElementById('panel-viewer-foto-klaim');
+    const formAktif = Boolean(document.getElementById('toggle-form-klaim')?.checked);
+    const viewerBuka = Boolean(window.harusBukaViewerFotoKlaim && window.harusBukaViewerFotoKlaim());
+
+    if (panelForm) {
+        panelForm.classList.toggle('self-stretch', formAktif && viewerBuka);
+        panelForm.classList.toggle('self-start', !(formAktif && viewerBuka));
+    }
+
+    if (panelViewer) {
+        panelViewer.classList.toggle('self-stretch', formAktif && viewerBuka);
+        panelViewer.classList.toggle('self-start', !(formAktif && viewerBuka));
+    }
+}
+
+window.harusBukaViewerFotoKlaim = function() {
+    const sliderKlaimAktif = Boolean(document.getElementById('toggle-form-klaim')?.checked);
+    return sliderKlaimAktif || viewerFotoTerbukaKarenaRiwayat;
+};
+
+function terapkanTinggiViewerFotoKlaim(buka) {
+    const bodyEl = document.getElementById('body-viewer-foto-klaim');
+    const innerEl = document.getElementById('inner-viewer-foto-klaim');
+    const isBuka = Boolean(buka);
+
+    animasikanTinggiCollapsible(
+        bodyEl,
+        innerEl,
+        'KLAIM_VIEWER',
+        isBuka,
+        1600,
+        () => window.harusBukaViewerFotoKlaim()
+    );
+
+    if (isBuka) {
+        setTimeout(() => {
+            sinkronTinggiFormKlaimDenganViewer();
+        }, 700);
+    }
+}
+
+window.setSliderFormDoTrobel = function(key, aktif = false) {
+    const normalizedKey = String(key || '').trim().toUpperCase();
+    const cfg = KONFIG_SLIDER_FORM_DO_TROBEL[normalizedKey];
+    if (!cfg) return;
+
+    const isAktif = Boolean(aktif);
+    sinkronVisualSliderForm(cfg, isAktif);
+
+    const bodyEl = document.getElementById(cfg.bodyId);
+    const innerEl = document.getElementById(cfg.innerId);
+    const checkbox = document.getElementById(cfg.checkboxId);
+
+    animasikanTinggiCollapsible(
+        bodyEl,
+        innerEl,
+        normalizedKey,
+        isAktif,
+        2800,
+        () => Boolean(checkbox && checkbox.checked)
+    );
+
+    if (normalizedKey === 'KLAIM') {
+        if (!isAktif) {
+            viewerFotoTerbukaKarenaRiwayat = false;
+        }
+        terapkanTinggiViewerFotoKlaim(window.harusBukaViewerFotoKlaim());
+        if (isAktif) {
+            setTimeout(() => {
+                sinkronTinggiFormKlaimDenganViewer();
+            }, 700);
+        }
+    }
+};
+
+window.setPanelViewerFotoKlaim = function(buka, dariRiwayat = false) {
+    if (dariRiwayat) {
+        viewerFotoTerbukaKarenaRiwayat = Boolean(buka);
+    } else if (!buka) {
+        viewerFotoTerbukaKarenaRiwayat = false;
+    }
+
+    const harusBuka = window.harusBukaViewerFotoKlaim();
+    terapkanTinggiViewerFotoKlaim(harusBuka);
+
+    if (harusBuka) {
+        setTimeout(() => {
+            if (bodyElAda() && window.harusBukaViewerFotoKlaim()) {
+                const bodyEl = document.getElementById('body-viewer-foto-klaim');
+                const innerEl = document.getElementById('inner-viewer-foto-klaim');
+                if (bodyEl && innerEl) {
+                    bodyEl.style.maxHeight = `${Math.max(innerEl.scrollHeight + 24, 520)}px`;
+                }
+                sinkronTinggiFormKlaimDenganViewer();
+            }
+        }, 80);
+    }
+};
+
+function bodyElAda() {
+    return Boolean(document.getElementById('body-viewer-foto-klaim'));
+}
+
+function initSemuaSliderFormDoTrobel() {
+    viewerFotoTerbukaKarenaRiwayat = false;
+    Object.keys(KONFIG_SLIDER_FORM_DO_TROBEL).forEach((key) => {
+        window.setSliderFormDoTrobel(key, false);
+    });
+    terapkanTinggiViewerFotoKlaim(false);
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSemuaSliderFormDoTrobel);
+} else {
+    initSemuaSliderFormDoTrobel();
+}
+
 // Global variabel penampung cache master barang untuk DO Trobel
 let masterBarangCacheTrobel = {};
 
@@ -569,6 +800,10 @@ function renderRiwayatTrobel() {
     window.rtdb.ref('do_trobel').on('value', (snapshot) => {
         cacheRiwayatTrobel = snapshot.val() || {};
         renderTabelRiwayatTrobelTersaring();
+        // Sinkronkan ulang status BELUM / SUDAH pada tabel Riwayat Salah Muat
+        if (typeof renderTabelRiwayatSalahMuatTersaring === 'function') {
+            renderTabelRiwayatSalahMuatTersaring();
+        }
     });
 }
 
@@ -1479,7 +1714,17 @@ window.pilihRiwayatKlaim = function(klaimId) {
         else btnUpdate.classList.add('hidden');
     }
 
-    if (!item) return;
+    if (!item) {
+        if (typeof window.setPanelViewerFotoKlaim === 'function') {
+            window.setPanelViewerFotoKlaim(false, true);
+        }
+        return;
+    }
+
+    // Alur 2: Otomatis lebarkan panel viewer foto saat baris Riwayat Klaim diklik
+    if (typeof window.setPanelViewerFotoKlaim === 'function') {
+        window.setPanelViewerFotoKlaim(true, true);
+    }
 
     const daftarSlide = bangunDaftarSlideViewerKlaim(item);
     const jmlSurat = Array.isArray(item.foto_surat) ? item.foto_surat.length : 0;
@@ -1492,6 +1737,17 @@ window.pilihRiwayatKlaim = function(klaimId) {
     }
 
     tampilkanFotoDiViewer(daftarSlide, statusAwal);
+
+    // Hitung ulang tinggi animasi setelah konten gambar/status dirender
+    setTimeout(() => {
+        if (typeof window.setPanelViewerFotoKlaim === 'function' && window.harusBukaViewerFotoKlaim?.()) {
+            const bodyEl = document.getElementById('body-viewer-foto-klaim');
+            const innerEl = document.getElementById('inner-viewer-foto-klaim');
+            if (bodyEl && innerEl) {
+                bodyEl.style.maxHeight = `${innerEl.scrollHeight + 24}px`;
+            }
+        }
+    }, 60);
 };
 
 window.simpanDataKlaim = async function() {
@@ -3257,6 +3513,83 @@ window.resetFilterRiwayatSalahMuat = function() {
     renderTabelRiwayatSalahMuatTersaring();
 };
 
+function normalisasiKeyTrobel(str) {
+    return String(str || '').trim().toUpperCase();
+}
+
+function cariPadananDoTrobel(itemSalahMuat) {
+    const targetNoDn = normalisasiKeyTrobel(itemSalahMuat?.no_dn);
+    const targetKode = normalisasiKeyTrobel(itemSalahMuat?.kode_barang);
+    const targetTujuan = normalisasiKeyTrobel(itemSalahMuat?.tujuan);
+
+    if (!targetNoDn || !cacheRiwayatTrobel) return null;
+
+    const entries = Object.entries(cacheRiwayatTrobel).map(([id, val]) => ({
+        id,
+        ...val
+    }));
+
+    // 1. Cocokkan NO. DN + KODE BARANG + TUJUAN
+    let match = entries.find(r =>
+        normalisasiKeyTrobel(r.no_dn) === targetNoDn &&
+        normalisasiKeyTrobel(r.kode_barang) === targetKode &&
+        (!targetTujuan || normalisasiKeyTrobel(r.tujuan) === targetTujuan)
+    );
+
+    // 2. Fallback: cocokkan NO. DN + KODE BARANG
+    if (!match && targetKode) {
+        match = entries.find(r =>
+            normalisasiKeyTrobel(r.no_dn) === targetNoDn &&
+            normalisasiKeyTrobel(r.kode_barang) === targetKode
+        );
+    }
+
+    // 3. Fallback terakhir: cocokkan NO. DN saja
+    if (!match) {
+        match = entries.find(r => normalisasiKeyTrobel(r.no_dn) === targetNoDn);
+    }
+
+    return match || null;
+}
+
+function formatLabelStatusSalahMuat(trobelRecord) {
+    if (!trobelRecord) {
+        return { sudah: false, label: 'BELUM' };
+    }
+
+    const sumberKet = `${trobelRecord.ket_proses || ''} ${trobelRecord.keterangan || ''}`.toUpperCase();
+    if (sumberKet.includes('RETUR')) {
+        return { sudah: true, label: 'SUDAH • DIRETUR' };
+    }
+    if (sumberKet.includes('KIRIM')) {
+        return { sudah: true, label: 'SUDAH • DIKIRIM LAGI' };
+    }
+
+    const ringkas = (trobelRecord.ket_proses || trobelRecord.keterangan || '').trim();
+    return {
+        sudah: true,
+        label: ringkas ? `SUDAH • ${ringkas}` : 'SUDAH'
+    };
+}
+
+window.bukaDoTrobelDariSalahMuat = function(noDn, kodeBarang = '', tujuan = '') {
+    // 1. Pindah ke tab & slider DO TROBEL
+    const radioTrobel = document.querySelector('input[name="rb-do-trobel"][value="TROBEL"]');
+    if (radioTrobel) radioTrobel.checked = true;
+    if (typeof window.gantiModulDoTrobel === 'function') {
+        window.gantiModulDoTrobel('TROBEL');
+    }
+
+    // 2. Isi kotak pencarian Riwayat DO Trobel & saring datanya
+    const elCari = document.getElementById('filter-trobel-cari');
+    if (elCari && noDn) {
+        elCari.value = String(noDn).trim().toUpperCase();
+    }
+    if (typeof renderTabelRiwayatTrobelTersaring === 'function') {
+        renderTabelRiwayatTrobelTersaring();
+    }
+};
+
 function renderTabelRiwayatSalahMuatTersaring() {
     const tbody = document.getElementById('tabel-riwayat-salah-muat-body');
     if (!tbody) return;
@@ -3265,7 +3598,7 @@ function renderTabelRiwayatSalahMuatTersaring() {
     const keys = Object.keys(data);
 
     if (!keys.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="p-3 text-center text-slate-400 italic">Belum ada catatan salah muat tersimpan.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="p-3 text-center text-slate-400 italic">Belum ada catatan salah muat tersimpan.</td></tr>`;
         return;
     }
 
@@ -3290,7 +3623,7 @@ function renderTabelRiwayatSalahMuatTersaring() {
         });
 
     if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="p-3 text-center text-slate-400 italic">Data salah muat tidak ditemukan sesuai pencarian.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="p-3 text-center text-slate-400 italic">Data salah muat tidak ditemukan sesuai pencarian.</td></tr>`;
         return;
     }
 
@@ -3298,6 +3631,20 @@ function renderTabelRiwayatSalahMuatTersaring() {
         const tglFormatted = item.tgl_do ? item.tgl_do.split('-').reverse().join('/') : '-';
         const qDo = Number(item.qty_do) || 0;
         const qKurang = Number(item.qty_kurang ?? item.qty) || 0;
+
+        const padananTrobel = cariPadananDoTrobel(item);
+        const statusInfo = formatLabelStatusSalahMuat(padananTrobel);
+
+        const kolomStatusHtml = statusInfo.sudah
+            ? `<button type="button"
+                    onclick="event.stopPropagation(); window.bukaDoTrobelDariSalahMuat('${escapeJsStrTrobel(item.no_dn || '')}', '${escapeJsStrTrobel(item.kode_barang || '')}', '${escapeJsStrTrobel(item.tujuan || '')}')"
+                    title="Klik untuk membuka di DO Trobel"
+                    class="px-2 py-0.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black text-[9px] underline decoration-emerald-600 cursor-pointer transition whitespace-nowrap">
+                    ${escapeHtmlCctv(statusInfo.label)}
+               </button>`
+            : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[9px] whitespace-nowrap">
+                    BELUM
+               </span>`;
 
         return `
             <tr onclick="bukaModalEditSalahMuat('${escapeJsStrTrobel(item.id)}')" title="Klik baris untuk edit/hapus" class="hover:bg-orange-50/70 cursor-pointer transition border-b">
@@ -3310,6 +3657,7 @@ function renderTabelRiwayatSalahMuatTersaring() {
                 <td class="p-2 border text-center font-black text-orange-700">${qKurang}</td>
                 <td class="p-2 border font-semibold text-slate-700">${escapeHtmlCctv(item.keterangan || '-')}</td>
                 <td class="p-2 border font-bold text-slate-800">${escapeHtmlCctv(item.checker || '-')}</td>
+                <td class="p-2 border text-center">${kolomStatusHtml}</td>
             </tr>
         `;
     }).join('');
@@ -4274,4 +4622,93 @@ window.renderRekapPicSalahSiap = function() {
             </tr>
         `;
     }).join('');
+};
+
+
+const DELAY_SINGGAH_RIWAYAT_MS = 500; // 1 detik singgah baru melebar
+const DURASI_TRANSISI_RIWAYAT_MS = 500; // 1 detik agar melebar & menyempit sama-sama halus
+let timerHoverRiwayatSalah = null;
+let timerLeaveRiwayatSalah = null;
+
+function terapkanProporsiRiwayatSalah(mode) {
+    const panelMuat = document.getElementById('panel-riwayat-salah-muat');
+    const panelSiap = document.getElementById('panel-riwayat-salah-siap');
+    if (!panelMuat || !panelSiap) return;
+
+    const transisiHalus = `flex ${DURASI_TRANSISI_RIWAYAT_MS}ms cubic-bezier(0.25, 0.8, 0.25, 1)`;
+    panelMuat.style.transition = transisiHalus;
+    panelSiap.style.transition = transisiHalus;
+
+    if (window.innerWidth < 1024) {
+        panelMuat.style.flex = '';
+        panelSiap.style.flex = '';
+        return;
+    }
+
+    if (mode === 'MUAT') {
+        panelMuat.style.flex = '3.2 1 0%';
+        panelSiap.style.flex = '1 1 0%';
+    } else if (mode === 'SIAP') {
+        panelMuat.style.flex = '1 1 0%';
+        panelSiap.style.flex = '3.2 1 0%';
+    } else {
+        panelMuat.style.flex = '1 1 0%';
+        panelSiap.style.flex = '1 1 0%';
+    }
+}
+
+window.hoverRiwayatSalah = function(mode) {
+    if (timerLeaveRiwayatSalah) {
+        clearTimeout(timerLeaveRiwayatSalah);
+        timerLeaveRiwayatSalah = null;
+    }
+
+    if (timerHoverRiwayatSalah) {
+        clearTimeout(timerHoverRiwayatSalah);
+        timerHoverRiwayatSalah = null;
+    }
+
+    // Jika fokus keyboard/input ada di dalam panel tersebut, langsung lebarkan
+    const panelTarget = mode === 'MUAT'
+        ? document.getElementById('panel-riwayat-salah-muat')
+        : document.getElementById('panel-riwayat-salah-siap');
+    if (panelTarget && panelTarget.contains(document.activeElement)) {
+        terapkanProporsiRiwayatSalah(mode);
+        return;
+    }
+
+    // Tunggu mouse singgah 2 detik baru animasi melebarkan panel
+    timerHoverRiwayatSalah = setTimeout(() => {
+        timerHoverRiwayatSalah = null;
+        terapkanProporsiRiwayatSalah(mode);
+    }, DELAY_SINGGAH_RIWAYAT_MS);
+};
+
+window.leaveRiwayatSalah = function() {
+    // Batalkan timer singgah jika mouse pergi sebelum 2 detik
+    if (timerHoverRiwayatSalah) {
+        clearTimeout(timerHoverRiwayatSalah);
+        timerHoverRiwayatSalah = null;
+    }
+
+    if (timerLeaveRiwayatSalah) {
+        clearTimeout(timerLeaveRiwayatSalah);
+    }
+
+    timerLeaveRiwayatSalah = setTimeout(() => {
+        const panelMuat = document.getElementById('panel-riwayat-salah-muat');
+        const panelSiap = document.getElementById('panel-riwayat-salah-siap');
+        const activeEl = document.activeElement;
+
+        if (activeEl && panelMuat && panelMuat.contains(activeEl)) {
+            terapkanProporsiRiwayatSalah('MUAT');
+            return;
+        }
+        if (activeEl && panelSiap && panelSiap.contains(activeEl)) {
+            terapkanProporsiRiwayatSalah('SIAP');
+            return;
+        }
+
+        terapkanProporsiRiwayatSalah('BALANCED');
+    }, 150);
 };
