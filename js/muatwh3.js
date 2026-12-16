@@ -2635,6 +2635,47 @@ window.kirimWaGrup = async function() {
     }
 };
 
+
+(function pasangFabKirimWaGrup() {
+    if (document.getElementById('fab-kirim-wa-grup')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'fab-kirim-wa-grup';
+    btn.type = 'button';
+    btn.textContent = 'KIRIM WA GRUP';
+    btn.style.cssText = [
+        'position:fixed',
+        'right:16px',
+        'bottom:20px',
+        'z-index:9990',
+        'padding:10px 15px',
+        'border:none',
+        'border-radius:999px',
+        'background:#16a34a',
+        'color:#ffffff',
+        'font-family:"Century Gothic",Arial,sans-serif',
+        'font-size:11px',
+        'font-weight:800',
+        'cursor:pointer',
+        'box-shadow:0 6px 16px rgba(22,163,74,0.35)'
+    ].join(';');
+
+    btn.addEventListener('click', async function() {
+        const tglMuat = document.getElementById('select-tanggal-muat')?.value;
+        if (typeof window.updateJudulRingkasan === 'function' && tglMuat) {
+            window.updateJudulRingkasan(tglMuat);
+        }
+        if (typeof window.loadDataAlokasi === 'function') {
+            await window.loadDataAlokasi();
+        }
+        if (typeof window.kirimWaGrup === 'function') {
+            await window.kirimWaGrup();
+        }
+    });
+
+    document.body.appendChild(btn);
+})();
+
 window.tutupModalCetakMuatWh3 = function() {
     const modalEl = document.getElementById('miui-modal-cetak-muat-wh3');
     if (modalEl) {
