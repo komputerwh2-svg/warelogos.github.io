@@ -2637,43 +2637,78 @@ window.kirimWaGrup = async function() {
 
 
 (function pasangFabKirimWaGrup() {
-    if (document.getElementById('fab-kirim-wa-grup')) return;
+    const subpage = document.getElementById('subpage-muat-wh3');
 
-    const btn = document.createElement('button');
-    btn.id = 'fab-kirim-wa-grup';
-    btn.type = 'button';
-    btn.textContent = 'KIRIM WA GRUP';
-    btn.style.cssText = [
-        'position:fixed',
-        'right:16px',
-        'bottom:20px',
-        'z-index:9990',
-        'padding:10px 15px',
-        'border:none',
-        'border-radius:999px',
-        'background:#16a34a',
-        'color:#ffffff',
-        'font-family:"Century Gothic",Arial,sans-serif',
-        'font-size:11px',
-        'font-weight:800',
-        'cursor:pointer',
-        'box-shadow:0 6px 16px rgba(22,163,74,0.35)'
-    ].join(';');
+    function subpageAktif() {
+        if (!subpage) return true;
+        return !subpage.classList.contains('translate-x-full') &&
+            !subpage.classList.contains('hidden') &&
+            getComputedStyle(subpage).display !== 'none';
+    }
 
-    btn.addEventListener('click', async function() {
-        const tglMuat = document.getElementById('select-tanggal-muat')?.value;
-        if (typeof window.updateJudulRingkasan === 'function' && tglMuat) {
-            window.updateJudulRingkasan(tglMuat);
+    function sinkronFab() {
+        const existing = document.getElementById('fab-kirim-wa-grup');
+        if (!subpageAktif()) {
+            if (existing) existing.remove();
+            return;
         }
-        if (typeof window.loadDataAlokasi === 'function') {
-            await window.loadDataAlokasi();
-        }
-        if (typeof window.kirimWaGrup === 'function') {
-            await window.kirimWaGrup();
-        }
-    });
+        if (existing) return;
 
-    document.body.appendChild(btn);
+        const btn = document.createElement('button');
+        btn.id = 'fab-kirim-wa-grup';
+        btn.type = 'button';
+        btn.textContent = 'KIRIM WA GRUP';
+        btn.style.cssText = [
+            'position:fixed',
+            'right:16px',
+            'bottom:20px',
+            'z-index:9990',
+            'padding:10px 15px',
+            'border:none',
+            'border-radius:999px',
+            'background:#16a34a',
+            'color:#ffffff',
+            'font-family:"Century Gothic",Arial,sans-serif',
+            'font-size:11px',
+            'font-weight:800',
+            'cursor:pointer',
+            'box-shadow:0 6px 16px rgba(22,163,74,0.35)'
+        ].join(';');
+
+        btn.addEventListener('click', async function() {
+            const tglMuat = document.getElementById('select-tanggal-muat')?.value;
+            if (typeof window.updateJudulRingkasan === 'function' && tglMuat) {
+                window.updateJudulRingkasan(tglMuat);
+            }
+            if (typeof window.loadDataAlokasi === 'function') {
+                await window.loadDataAlokasi();
+            }
+            if (typeof window.kirimWaGrup === 'function') {
+                await window.kirimWaGrup();
+            }
+        });
+
+        document.body.appendChild(btn);
+    }
+
+    if (subpage) {
+        new MutationObserver(sinkronFab).observe(subpage, {
+            attributes: true,
+            attributeFilter: ['class', 'style']
+        });
+    }
+
+    if (typeof window.tutupSubPageMuatWH3 === 'function' && !window.tutupSubPageMuatWH3._fabHooked) {
+        const oriTutup = window.tutupSubPageMuatWH3;
+        window.tutupSubPageMuatWH3 = function() {
+            const existing = document.getElementById('fab-kirim-wa-grup');
+            if (existing) existing.remove();
+            return oriTutup.apply(this, arguments);
+        };
+        window.tutupSubPageMuatWH3._fabHooked = true;
+    }
+
+    sinkronFab();
 })();
 
 window.tutupModalCetakMuatWh3 = function() {
