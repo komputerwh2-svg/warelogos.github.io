@@ -1,0 +1,414 @@
+<div id="subpage-tanda-terima" class="fixed inset-0 bg-[#f4f4f4] z-[60] translate-x-full transition-transform duration-300 ease-in-out flex flex-col font-sans select-none overflow-hidden">
+
+    <!-- Datalist Master -->
+    <datalist id="tt-list-tujuan"></datalist>
+    <datalist id="tt-list-barang"></datalist>
+    <datalist id="tt-list-nosurat">
+        <option value="DO-HO001-"></option>
+        <option value="DN-HO001-"></option>
+    </datalist>
+
+    <!-- Header Subpage -->
+    <div class="w-full h-auto min-h-[60px] flex items-center justify-between gap-2 px-3 shadow-md relative z-10"
+        style="background: linear-gradient(to bottom, #3c3c3c, #2a2a2a); border-bottom: 1px solid #1a1a1a;">
+
+        <!-- Kiri: Tombol Kembali & Judul -->
+        <div class="flex items-center gap-2.5 sm:gap-3 py-2 min-w-0">
+            <button type="button" onclick="tutupSubPageTandaTerima()"
+                class="miui-btn-back flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded text-xs font-bold text-orange-400 shadow-inner shrink-0 whitespace-nowrap">
+                <i class="fa-solid fa-chevron-left text-sm"></i>
+                <span>Kembali</span>
+            </button>
+
+            <div class="h-7 w-[1px] bg-white/10 shrink-0"></div>
+
+            <div class="flex items-baseline gap-2 min-w-0">
+                <h1 class="text-white font-bold text-[13px] sm:text-[14px] tracking-wide drop-shadow-md truncate">
+                    Tanda Terima
+                </h1>
+                <span id="tt-label-tanggal-hari-ini" class="hidden sm:inline text-orange-400 font-mono font-bold text-[11px] tracking-wide whitespace-nowrap"></span>
+            </div>
+        </div>
+
+        <!-- Kanan: Tombol Cetak Preview & Riwayat -->
+        <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="cetakPreviewTandaTerima()"
+                class="px-3 py-1.5 rounded-lg text-[11px] font-black uppercase text-white bg-slate-700 hover:bg-slate-600 active:scale-95 border border-white/15 transition flex items-center gap-1.5 shadow whitespace-nowrap">
+                <i class="fa-solid fa-print text-amber-400"></i>
+                <span>Cetak</span>
+            </button>
+
+            <button type="button" id="btn-toggle-riwayat-tt" onclick="togglePanelRiwayatTT()"
+                class="px-3 py-1.5 rounded-lg text-[11px] font-black uppercase text-white bg-orange-600 hover:bg-orange-700 active:scale-95 border border-orange-400/50 transition flex items-center gap-1.5 shadow whitespace-nowrap">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>Riwayat</span>
+                <span id="tt-badge-jumlah-riwayat" class="px-1.5 py-0.5 rounded bg-orange-950/60 text-amber-300 text-[10px] font-mono leading-none">0</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content Area: Kiri Form Input, Kanan Live Preview Lembar Tanda Terima -->
+    <div class="flex-1 overflow-y-auto p-3 sm:p-4 xl:px-6 bg-[#f4f4f4] miui-custom-scroll">
+        <div id="tt-main-grid" class="w-full max-w-none mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-5 items-stretch transition-all duration-300">
+
+            <!-- PANEL KIRI: FORM INPUT -->
+            <div id="tt-form-kolom" class="lg:col-span-5 xl:col-span-5 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-orange-500 space-y-4 flex flex-col justify-between">
+
+                <div class="space-y-4">
+                    <!-- Header + Tab WH / PJL -->
+                    <div class="flex items-center justify-between gap-2 border-b border-orange-100 pb-3">
+                        <h3 class="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider flex items-center gap-2 min-w-0">
+                            <i class="fa-solid fa-file-invoice text-orange-600 shrink-0"></i>
+                            <span class="truncate">Form Input Tanda Terima</span>
+                        </h3>
+
+                        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 shrink-0">
+                            <button type="button" id="tt-tab-wh" onclick="gantiTabTT('WH')"
+                                class="px-3 py-1 rounded-lg text-[10px] font-black uppercase bg-orange-600 text-white shadow-xs transition">
+                                WH
+                            </button>
+                            <button type="button" id="tt-tab-pjl" onclick="gantiTabTT('PJL')"
+                                class="px-3 py-1 rounded-lg text-[10px] font-black uppercase text-slate-600 hover:text-orange-600 transition">
+                                PJL
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- FORM 1: TANDA TERIMA WH -->
+                    <div id="tt-form-wh" class="space-y-3">
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-orange-200 space-y-3">
+                            <h4 class="text-[10px] font-black text-orange-600 uppercase tracking-wider">
+                                1. Identitas & Tujuan (WH)
+                            </h4>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="tt-wh-kepada" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        Kepada
+                                    </label>
+                                    <input id="tt-wh-kepada" type="text" list="tt-list-tujuan" autocomplete="off"
+                                        oninput="handleWHKepadaInput()" onchange="handleWHKepadaPilih()"
+                                        placeholder="Pilih atau ketik tujuan..."
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-orange-500">
+                                </div>
+
+                                <div>
+                                    <label for="tt-wh-dari" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        Dari
+                                    </label>
+                                    <input id="tt-wh-dari" type="text" value="PT ULAM TIBA HALIM"
+                                        oninput="this.value = this.value.toUpperCase(); renderPreviewTandaTerima();"
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-[#e6ffff] uppercase focus:outline-none focus:border-orange-500">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="tt-wh-alamat" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                    Alamat / Kota Tujuan
+                                </label>
+                                <textarea id="tt-wh-alamat" rows="2"
+                                    oninput="this.value = this.value.toUpperCase(); renderPreviewTandaTerima();"
+                                    placeholder="Alamat / kota tujuan..."
+                                    class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-orange-500"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="bg-orange-50/60 p-3.5 rounded-xl border border-orange-200 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="text-[10px] font-black text-orange-600 uppercase tracking-wider">
+                                    2. Berupa / Isi & QTY
+                                </h4>
+                                <span class="text-[10px] font-bold text-slate-500">
+                                    Klik <strong class="text-orange-700">Tambah Item</strong> bila lebih dari 1
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                                <div class="sm:col-span-8">
+                                    <label for="tt-wh-berupa" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        Berupa / Kode Barang
+                                    </label>
+                                    <input id="tt-wh-berupa" type="text" list="tt-list-barang" autocomplete="off"
+                                        oninput="handleWHBerupaInput()" onchange="handleWHBarangPilih()"
+                                        placeholder="Pilih atau ketik berupa / kode..."
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-orange-500">
+                                </div>
+
+                                <div class="sm:col-span-4">
+                                    <label for="tt-wh-qty" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        QTY (KRT)
+                                    </label>
+                                    <input id="tt-wh-qty" type="number" min="1" step="1" inputmode="numeric"
+                                        oninput="handleWHUpdateKeteranganOtomatis()"
+                                        placeholder="Jumlah..."
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-orange-500">
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="text-[10px] font-black text-slate-600 uppercase mb-1.5">
+                                    Daftar Item WH:
+                                </div>
+                                <div id="tt-wh-list-items"
+                                    class="min-h-[48px] max-h-36 overflow-y-auto space-y-1.5 bg-white p-2.5 rounded-lg border border-orange-200 text-xs miui-custom-scroll">
+                                    <div class="text-slate-400 italic text-[11px] text-center py-1">
+                                        Belum ada item ditambahkan (bisa klik Tambah Item atau langsung Simpan Data jika 1 item)
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="tt-wh-keterangan" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                    Keterangan (1 Item / Baris, Bernomor Jika > 1 Item)
+                                </label>
+                                <textarea id="tt-wh-keterangan" rows="3"
+                                    oninput="handleWHManualKeterangan()"
+                                    placeholder="Otomatis dari pilihan master atau ketik manual..."
+                                    class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-orange-500"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- FORM 2: TANDA TERIMA PJL -->
+                    <div id="tt-form-pjl" class="hidden space-y-3">
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-orange-200 space-y-3">
+                            <h4 class="text-[10px] font-black text-orange-600 uppercase tracking-wider">
+                                1. Identitas & Tujuan (PJL)
+                            </h4>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="tt-pjl-tanggal" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        Tanggal
+                                    </label>
+                                    <input id="tt-pjl-tanggal" type="text" placeholder="DD/MM/YYYY"
+                                        oninput="renderPreviewTandaTerima()"
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white focus:outline-none focus:border-orange-500">
+                                </div>
+
+                                <div>
+                                    <label for="tt-pjl-nosurat" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        No Surat
+                                    </label>
+                                    <input id="tt-pjl-nosurat" type="text" list="tt-list-nosurat" value="DO-HO001-"
+                                        oninput="this.value = this.value.toUpperCase(); renderPreviewTandaTerima();"
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase focus:outline-none focus:border-orange-500">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="tt-pjl-tujuan" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        Tujuan
+                                    </label>
+                                    <input id="tt-pjl-tujuan" type="text" list="tt-list-tujuan" autocomplete="off"
+                                        oninput="handlePJLTujuanInput()" onchange="handlePJLTujuanPilih()"
+                                        placeholder="Pilih atau ketik tujuan..."
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-orange-500">
+                                </div>
+
+                                <div>
+                                    <label for="tt-pjl-alamat" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        Alamat / Kota
+                                    </label>
+                                    <input id="tt-pjl-alamat" type="text"
+                                        oninput="this.value = this.value.toUpperCase(); renderPreviewTandaTerima();"
+                                        placeholder="Alamat / kota..."
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-orange-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-orange-50/60 p-3.5 rounded-xl border border-orange-200 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="text-[10px] font-black text-orange-600 uppercase tracking-wider">
+                                    2. Kode Barang & QTY
+                                </h4>
+                                <span class="text-[10px] font-bold text-slate-500">
+                                    Klik <strong class="text-orange-700">Tambah Item</strong> bila lebih dari 1
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                                <div class="sm:col-span-8">
+                                    <label for="tt-pjl-kode" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        Kode Barang
+                                    </label>
+                                    <input id="tt-pjl-kode" type="text" list="tt-list-barang" autocomplete="off"
+                                        oninput="handlePJLKodeInput()" onchange="renderPreviewTandaTerima()"
+                                        placeholder="Pilih atau ketik kode barang..."
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-orange-500">
+                                </div>
+
+                                <div class="sm:col-span-4">
+                                    <label for="tt-pjl-qty" class="text-[10px] font-black text-slate-500 uppercase block mb-1">
+                                        QTY
+                                    </label>
+                                    <input id="tt-pjl-qty" type="number" min="1" step="1" inputmode="numeric"
+                                        oninput="renderPreviewTandaTerima()"
+                                        placeholder="Jumlah..."
+                                        class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-orange-500">
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="text-[10px] font-black text-slate-600 uppercase mb-1.5">
+                                    Daftar Item PJL:
+                                </div>
+                                <div id="tt-pjl-list-items"
+                                    class="min-h-[48px] max-h-36 overflow-y-auto space-y-1.5 bg-white p-2.5 rounded-lg border border-orange-200 text-xs miui-custom-scroll">
+                                    <div class="text-slate-400 italic text-[11px] text-center py-1">
+                                        Belum ada item ditambahkan (bisa klik Tambah Item atau langsung Simpan Data jika 1 item)
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Utama: Tambah Item, Simpan Data, Mulai Baru -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <button type="button" id="tt-btn-tambah-item" onclick="tambahItemTTAktif()"
+                        class="w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 py-2.5 px-3 rounded-xl font-black text-xs uppercase shadow transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Tambah Item</span>
+                    </button>
+
+                    <button type="button" id="tt-btn-simpan" onclick="simpanDataTandaTerima()"
+                        class="w-full bg-orange-600 hover:bg-orange-700 active:scale-[0.99] disabled:opacity-50 text-white py-2.5 px-3 rounded-xl font-black text-xs uppercase shadow transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Simpan Data</span>
+                    </button>
+
+                    <button type="button" onclick="mulaiBaruTandaTerima()"
+                        class="w-full bg-slate-200 hover:bg-slate-300 active:scale-[0.99] text-slate-800 py-2.5 px-3 rounded-xl font-black text-xs uppercase transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>Mulai Baru</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PANEL KANAN: LIVE PREVIEW LEMBAR TANDA TERIMA -->
+            <div id="tt-preview-kolom" class="lg:col-span-7 xl:col-span-7 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-300 flex flex-col justify-between space-y-3">
+                <div class="space-y-3 flex-1 flex flex-col">
+                    <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                        <h3 class="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-eye text-orange-600"></i>
+                            <span>Pratinjau Dokumen</span>
+                        </h3>
+                        <span id="tt-preview-mode-badge" class="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800 text-[10px] font-black uppercase">
+                            MODE: TT_WH
+                        </span>
+                    </div>
+
+                    <!-- Kertas Pratinjau Lebar Mengisi Panel -->
+                    <div id="tt-preview-paper" class="flex-1 bg-[#fffdf9] border-2 border-slate-800 rounded-xl p-5 sm:p-7 text-slate-900 shadow-inner flex flex-col justify-between space-y-5">
+                        <div class="space-y-5">
+                            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b-2 border-slate-800 pb-3.5">
+                                <div class="space-y-0.5 text-[11px] sm:text-xs leading-snug">
+                                    <div id="tt-prev-perusahaan" class="font-black text-sm sm:text-base uppercase tracking-wide">PT ULAM TIBA HALIM</div>
+                                    <div class="text-slate-700 font-semibold">Jl. Candi I Blok D21, Kawasan Industri Candi - Gatot Subroto</div>
+                                    <div class="text-slate-700 font-semibold">Semarang 50146 - Indonesia • Telp. (024) 7614027</div>
+                                </div>
+
+                                <div class="border border-slate-800 rounded-lg px-3.5 py-2.5 min-w-[230px] sm:min-w-[260px] bg-white text-xs space-y-1">
+                                    <div><span class="font-bold">Kepada:</span> <span id="tt-prev-kepada" class="font-black uppercase">-</span></div>
+                                    <div><span class="font-bold">Alamat:</span> <span id="tt-prev-alamat" class="font-semibold uppercase">-</span></div>
+                                    <div id="tt-prev-nosurat-wrap" class="hidden"><span class="font-bold">No Surat:</span> <span id="tt-prev-nosurat" class="font-mono font-bold">-</span></div>
+                                </div>
+                            </div>
+
+                            <div class="text-center">
+                                <h2 class="text-base sm:text-xl font-black tracking-widest uppercase underline underline-offset-4">
+                                    TANDA TERIMA
+                                </h2>
+                            </div>
+
+                            <div class="space-y-3 text-xs sm:text-sm">
+                                <div class="grid grid-cols-12 gap-2">
+                                    <div class="col-span-4 sm:col-span-3 font-bold text-slate-700">Telah terima dari</div>
+                                    <div class="col-span-8 sm:col-span-9 font-bold text-slate-900 uppercase border-b border-dotted border-slate-400 pb-1">
+                                        : <span id="tt-prev-dari">PT ULAM TIBA HALIM</span>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-12 gap-2">
+                                    <div class="col-span-4 sm:col-span-3 font-bold text-slate-700">Berupa / Rincian</div>
+                                    <div class="col-span-8 sm:col-span-9 font-bold text-slate-900 uppercase border-b border-dotted border-slate-400 pb-1 whitespace-pre-line">
+                                        : <span id="tt-prev-berupa">-</span>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-12 gap-2">
+                                    <div class="col-span-4 sm:col-span-3 font-bold text-slate-700">Keterangan</div>
+                                    <div class="col-span-8 sm:col-span-9 font-semibold text-slate-900 uppercase border-b border-dotted border-slate-400 pb-1.5 whitespace-pre-line min-h-[56px]">
+                                        : <span id="tt-prev-keterangan">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 pt-2">
+                            <div class="flex justify-end text-xs font-bold text-slate-800">
+                                <div>Semarang, <span id="tt-prev-tanggal">-</span></div>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-3 pt-2 text-center text-xs font-bold text-slate-800">
+                                <div class="space-y-12">
+                                    <div>Menerima,</div>
+                                    <div class="border-t border-dotted border-slate-600 mx-4 pt-1 text-[10px] font-normal text-slate-500">( .................... )</div>
+                                </div>
+                                <div class="space-y-12">
+                                    <div>Driver,</div>
+                                    <div class="border-t border-dotted border-slate-600 mx-4 pt-1 text-[10px] font-normal text-slate-500">( .................... )</div>
+                                </div>
+                                <div class="space-y-12">
+                                    <div>Hormat Kami,</div>
+                                    <div class="border-t border-dotted border-slate-600 mx-4 pt-1 text-[10px] font-normal text-slate-500">( .................... )</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- PANEL RIWAYAT TANDA TERIMA (MODAL / DRAWER) -->
+    <div id="tt-panel-riwayat"
+        class="hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-[2px] p-3 flex items-center justify-center">
+        <div class="w-full max-w-2xl max-h-[88vh] bg-white p-4 sm:p-5 rounded-2xl shadow-2xl border border-orange-500 flex flex-col space-y-3">
+            <div class="flex items-center justify-between gap-2 border-b border-orange-100 pb-2.5 shrink-0">
+                <div>
+                    <h3 class="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-orange-600"></i>
+                        <span>Riwayat Tanda Terima (WH & PJL)</span>
+                    </h3>
+                    <p id="tt-riwayat-ringkasan" class="text-[11px] font-bold text-slate-500 mt-0.5">
+                        Total transaksi: 0
+                    </p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="muatRiwayatTandaTerima()"
+                        class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase text-slate-700 hover:text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-300 transition flex items-center gap-1">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span>Refresh</span>
+                    </button>
+                    <button type="button" onclick="togglePanelRiwayatTT(false)"
+                        class="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase text-rose-500 hover:text-rose-800 bg-rose-100 hover:bg-rose-200 border border-rose-200 transition">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+
+            <div id="tt-riwayat-list" class="space-y-2.5 overflow-y-auto pr-1 flex-1 miui-custom-scroll">
+                <div class="text-center py-8 text-xs font-bold text-slate-400 bg-slate-50 rounded-xl border border-dashed border-orange-200">
+                    Belum ada histori tersimpan.
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
