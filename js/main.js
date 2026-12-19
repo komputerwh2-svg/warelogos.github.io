@@ -1409,13 +1409,134 @@ window.downloadDataFirebaseKeLokal = downloadDataFirebaseKeLokal;
 // =========================================================================
 // 5. FUNCTION LOGIC FOR MODAL RAK KOSONG PRINT SYSTEM (LOKAL & CLOUD)
 // =========================================================================
-import { dbPrinter, ref, push, serverTimestamp, query, orderByChild, equalTo, onChildAdded, update, onValue } from "./firebase-printer-config.js";
+import { dbPrinter, ref, push, serverTimestamp, query, orderByChild, equalTo, onChildAdded, onValue, update } from "./firebase-printer-config.js";
+
+const TEMPLATE_DEFAULT_RAK_KOSONG = `
+    <div class="print-block-container">
+        <h3 class="print-form-main-title">DAFTAR RAK KOSONG</h3>
+        <table class="print-table-pure-excel">
+            <thead>
+                <tr>
+                    <th style="width: 6%;">No</th>
+                    <th style="width: 9.4%;">1</th>
+                    <th style="width: 9.4%;">2</th>
+                    <th style="width: 9.4%;">3</th>
+                    <th style="width: 9.4%;">4</th>
+                    <th style="width: 9.4%;">5</th>
+                    <th style="width: 9.4%;">6</th>
+                    <th style="width: 9.4%;">7</th>
+                    <th style="width: 9.4%;">8</th>
+                    <th style="width: 9.4%;">9</th>
+                    <th style="width: 9.4%;">10</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>9</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>10</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>11</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>12</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>13</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>14</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>15</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="print-block-container" style="margin-top: 50px;">
+        <h3 class="print-form-main-title">DAFTAR RAK KOSONG</h3>
+        <table class="print-table-pure-excel">
+            <thead>
+                <tr>
+                    <th style="width: 6%;">No</th>
+                    <th style="width: 9.4%;">1</th>
+                    <th style="width: 9.4%;">2</th>
+                    <th style="width: 9.4%;">3</th>
+                    <th style="width: 9.4%;">4</th>
+                    <th style="width: 9.4%;">5</th>
+                    <th style="width: 9.4%;">6</th>
+                    <th style="width: 9.4%;">7</th>
+                    <th style="width: 9.4%;">8</th>
+                    <th style="width: 9.4%;">9</th>
+                    <th style="width: 9.4%;">10</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>2</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>3</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>4</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>9</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>10</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>11</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>12</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>13</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>14</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                <tr><td>15</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            </tbody>
+        </table>
+    </div>
+`;
+
+function isTemplateRakKosongValid(val) {
+    if (typeof val !== 'string') return false;
+    const clean = val.trim();
+    return clean !== '' && clean !== 'undefined' && clean !== 'null';
+}
+
+function getTemplateMasterRakKosong(areaCetak) {
+    if (isTemplateRakKosongValid(window.masterTemplateCetakRak)) {
+        return window.masterTemplateCetakRak;
+    }
+
+    if (areaCetak && isTemplateRakKosongValid(areaCetak.innerHTML)) {
+        window.masterTemplateCetakRak = areaCetak.innerHTML;
+        return window.masterTemplateCetakRak;
+    }
+
+    window.masterTemplateCetakRak = TEMPLATE_DEFAULT_RAK_KOSONG;
+    return window.masterTemplateCetakRak;
+}
+
+function prosesRenderDanCetakRakKosong(areaCetak, jumlahLembar, jedaMs) {
+    const templateMaster = getTemplateMasterRakKosong(areaCetak);
+    let kontenGabungan = "";
+
+    for (let i = 1; i <= jumlahLembar; i++) {
+        kontenGabungan += `<div class="print-page-wrapper">${templateMaster}</div>`;
+    }
+
+    areaCetak.innerHTML = kontenGabungan;
+
+    const pulihkanAreaCetak = () => {
+        if (areaCetak) {
+            areaCetak.innerHTML = getTemplateMasterRakKosong(areaCetak);
+        }
+    };
+
+    window.addEventListener('afterprint', pulihkanAreaCetak, { once: true });
+
+    setTimeout(() => {
+        window.print();
+        setTimeout(pulihkanAreaCetak, 1500);
+    }, jedaMs);
+}
 
 function bukaModalRakKosong() {
     const modal = document.getElementById('modal-rak-kosong');
     const inputJumlah = document.getElementById('input-lembar-rak');
     if (modal) {
-        if (inputJumlah) inputJumlah.value = "1"; 
+        if (inputJumlah) inputJumlah.value = "1";
         modal.classList.remove('hidden');
     }
 }
@@ -1425,12 +1546,12 @@ function tutupModalRakKosong() {
     if (modal) {
         modal.classList.add('hidden');
     }
-    window.kembaliKeHalamanUtama();
 }
 
+// FUNGSI UTAMA (Di HP bertindak sebagai pengirim Cloud, di PC bertindak sebagai cetak lokal)
 function eksekusiCetakRakKosong() {
     const inputJumlah = document.getElementById('input-lembar-rak');
-    const jumlahLembar = inputJumlah ? parseInt(inputJumlah.value) : 1;
+    const jumlahLembar = inputJumlah ? parseInt(inputJumlah.value, 10) : 1;
 
     if (isNaN(jumlahLembar) || jumlahLembar < 1) {
         miuiAlert("Harap masukkan jumlah lembar cetak yang valid (minimal 1)!");
@@ -1438,12 +1559,11 @@ function eksekusiCetakRakKosong() {
     }
 
     const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    
-    // Jika diakses dari HP Checker di lapangan, lempar antrean ke Firebase Cloud Printer
+
     if (isMobile) {
         kirimAntreanCetakKeCloud(jumlahLembar);
         tutupModalRakKosong();
-        return; 
+        return;
     }
 
     const areaCetak = document.getElementById('print-area-rak-kosong');
@@ -1452,78 +1572,47 @@ function eksekusiCetakRakKosong() {
         return;
     }
 
-    // AMBIL DATA DARI FOLDER MODULAR APPS
-    fetch('apps/rak-kosong.html')
-        .then(response => {
-            if (!response.ok) throw new Error("Gagal mengambil file template rak kosong");
-            return response.text();
-        })
-        .then(htmlTemplate => {
-            let kontenGabungan = "";
-            // Lakukan perulangan salinan lembar dokumen di sini
-            for (let i = 1; i <= jumlahLembar; i++) {
-                kontenGabungan += htmlTemplate; // File dari apps/rak-kosong.html sudah dibungkus .print-page-wrapper
-            }
-            
-            areaCetak.innerHTML = kontenGabungan;
-            tutupModalRakKosong(); 
-
-            // Beri jeda 500ms agar engine browser selesai me-render css flexbox sebelum print preview muncul
-            setTimeout(() => {
-                window.print();
-            }, 500);
-        })
-        .catch(error => {
-            console.error(error);
-            miuiAlert("Gagal memuat template cetakan Rak Kosong!");
-        });
+    tutupModalRakKosong();
+    prosesRenderDanCetakRakKosong(areaCetak, jumlahLembar, 1000);
 }
 
+// =========================================================================
+// SUB-FUNCTION A: PENGIRIM DATA DARI HP FIELD KE CLOUD DATABASE
+// =========================================================================
 async function kirimAntreanCetakKeCloud(jumlahLembar) {
     const printerRef = ref(dbPrinter, 'antrean_cetak');
+
     try {
         await push(printerRef, {
             jenisDokumen: "rak_kosong",
-            salinan: parseInt(jumlahLembar) || 1,
+            salinan: parseInt(jumlahLembar, 10) || 1,
             status: "pending",
             waktuPemicu: serverTimestamp()
         });
-        miuiAlert("Sukses! Dokumen dikirim ke mesin printer kantor WH-2."); 
+        miuiAlert("Sukses! Dokumen dikirim ke mesin printer kantor WH-2.");
     } catch (error) {
         console.error("Gagal kirim cloud printer:", error);
         miuiAlert("Koneksi Cloud Printer Bermasalah!");
     }
 }
 
-// BYPASS ENGINE UNTUK PC MONITOR PRINTER DI KANTOR WH-2
+// =========================================================================
+// SUB-FUNCTION B: BYPASS ENGINE KHUSUS PC KANTOR (MENERIMA DARI CLOUD)
+// =========================================================================
 function eksekusiCetakRakKosongBypass(jumlahLembar) {
+    const salinan = Math.max(1, parseInt(jumlahLembar, 10) || 1);
     const areaCetak = document.getElementById('print-area-rak-kosong');
     if (!areaCetak) return;
 
-    // AMBIL DATA DARI FOLDER MODULAR APPS SECARA DINAMIS
-    fetch('apps/rak-kosong.html')
-        .then(response => {
-            if (!response.ok) throw new Error("Gagal memuat template bypass");
-            return response.text();
-        })
-        .then(htmlTemplate => {
-            let kontenGabungan = "";
-            for (let i = 1; i <= jumlahLembar; i++) {
-                kontenGabungan += htmlTemplate;
-            }
-            areaCetak.innerHTML = kontenGabungan;
-
-            // Eksekusi print langsung otomatis pada PC server printer
-            setTimeout(() => {
-                window.print();
-            }, 600); 
-        })
-        .catch(error => console.error("Bypass Print Error:", error));
+    prosesRenderDanCetakRakKosong(areaCetak, salinan, 1200);
 }
 
+// =========================================================================
+// SUB-FUNCTION C: LISTENER DATABASE REAL-TIME UNTUK INTERFACES KANTOR
+// =========================================================================
 function aktifkanCloudPrintEngine() {
     console.log("Robot Printer Cloud Berjalan & Memantau Antrean...");
-    
+
     const printerRef = ref(dbPrinter, 'antrean_cetak');
     const antreanQuery = query(printerRef, orderByChild('status'), equalTo('pending'));
 
@@ -1540,10 +1629,9 @@ function aktifkanCloudPrintEngine() {
 
             const dataUpdate = {};
             dataUpdate[`antrean_cetak/${docId}/status`] = "success";
-            
+
             await update(ref(dbPrinter), dataUpdate);
             console.log(`Dokumen ${docId} berhasil diproses printer.`);
-
         } catch (error) {
             console.error("Gagal mengeksekusi printer:", error);
         }
