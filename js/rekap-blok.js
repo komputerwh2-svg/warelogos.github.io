@@ -105,7 +105,31 @@ window.generateExpiredList = function() {
  * @param {string} blokTerpilih - (Opsional) Nama blok untuk filter mode OUT
  */
 // Pastikan variabel global ini dideklarasikan di luar fungsi agar bisa diakses fungsi hitung
-window.dataMasterBarang = {}; 
+window.dataMasterBarang = {};
+
+const PRIORITAS_INISIAL = ['MRR', 'CRR', 'MOR'];
+
+function compareInisialPrioritas(inisialA, inisialB) {
+    const strA = String(inisialA || '').trim().toUpperCase();
+    const strB = String(inisialB || '').trim().toUpperCase();
+
+    const getRank = (val) => {
+        const idx = PRIORITAS_INISIAL.findIndex(prefix => val.startsWith(prefix));
+        return idx === -1 ? PRIORITAS_INISIAL.length : idx;
+    };
+
+    const rankA = getRank(strA);
+    const rankB = getRank(strB);
+
+    if (rankA !== rankB) {
+        return rankA - rankB;
+    }
+
+    return strA.localeCompare(strB, undefined, {
+        numeric: true,
+        sensitivity: 'base'
+    });
+}
 
 async function loadDropdownBarang(tipeTransaksi, blokTerpilih = "") {
     const select = document.getElementById('tx-kode');
@@ -143,12 +167,8 @@ async function loadDropdownBarang(tipeTransaksi, blokTerpilih = "") {
             return true;
         });
 
-        // 3. SORTING
-        listBarang.sort((a, b) => {
-            const inisialA = (a.INISIAL || "").toString();
-            const inisialB = (b.INISIAL || "").toString();
-            return inisialA.localeCompare(inisialB, undefined, { numeric: true, sensitivity: 'base' });
-        });
+        // 3. SORTING (Prioritas MRR, CRR, MOR, lalu alfabetis/numerik)
+        listBarang.sort((a, b) => compareInisialPrioritas(a.INISIAL, b.INISIAL));
 
         // 4. RENDERING
         select.innerHTML = '<option value="">Pilih Barang...</option>';
@@ -167,7 +187,7 @@ async function loadDropdownBarang(tipeTransaksi, blokTerpilih = "") {
 }
 
 window.populateKodeBarangOut = async function(namaBlok) {
-    const dropdown = document.getElementById('tx-kode'); 
+    const dropdown = document.getElementById('tx-kode');
     if (!dropdown) return;
 
     const FIREBASE_URL = "https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/";
@@ -180,7 +200,7 @@ window.populateKodeBarangOut = async function(namaBlok) {
 
         if (stokData) {
             const master = window.dataMasterBarang || {};
-            
+
             // 1. Ubah objek stok menjadi array agar bisa diurutkan
             let listBarang = Object.entries(stokData).map(([kode, expData]) => {
                 const totalPlt = Object.values(expData).reduce((sum, item) => sum + (parseInt(item.plt) || 0), 0);
@@ -192,13 +212,8 @@ window.populateKodeBarangOut = async function(namaBlok) {
                 };
             }).filter(item => item.totalPlt > 0);
 
-            // 2. Urutkan berdasarkan inisial secara alfabetis/numerik
-            listBarang.sort((a, b) => {
-                return a.inisial.localeCompare(b.inisial, undefined, { 
-                    numeric: true, 
-                    sensitivity: 'base' 
-                });
-            });
+            // 2. Urutkan berdasarkan prioritas MRR, CRR, MOR, lalu alfabetis/numerik
+            listBarang.sort((a, b) => compareInisialPrioritas(a.inisial, b.inisial));
 
             // 3. Masukkan ke dropdown yang sudah urut
             listBarang.forEach(item => {
@@ -451,10 +466,20 @@ window.toggleEngineTransaksi = function(isOut) {
 //};
 
 window.resetFormTransaksi = function() {
-    document.getElementById('tx-tanggal').value = new Date().toISOString().split('T')[0];
-    document.getElementById('tx-palet').value = "";
-    document.getElementById('tx-karton-readonly').value = "";
-    document.getElementById('tx-expired').value = "";
+    const tglEl = document.getElementById('tx-tanggal');
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    if (tglEl) {
+        tglEl.value = tglEl.value || todayStr;
+    }
+
+    const paletEl = document.getElementById('tx-palet');
+    const kartonEl = document.getElementById('tx-karton-readonly');
+    const expiredEl = document.getElementById('tx-expired');
+
+    if (paletEl) paletEl.value = "";
+    if (kartonEl) kartonEl.value = "";
+    if (expiredEl) expiredEl.value = "";
 };
 
 window.selectedBlok = "RETUR"; // Pastikan inisialisasi awal sesuai dengan kebutuhan Anda. Bisa juga kosong jika ingin memaksa pilih blok terlebih dahulu.
@@ -612,6 +637,17 @@ window.simpanTransaksiBlok = async function() {
         // Refresh UI
         if(typeof resetFormTransaksi === 'function') resetFormTransaksi();
         if(typeof initRekapBlok === 'function') initRekapBlok();
+        const tglSelectAfterInit = document.getElementById('tx-tanggal');
+        if (tglSelectAfterInit && tanggalTersimpan) {
+            if (!tglSelectAfterInit.querySelector(`option[value="${tanggalTersimpan}"]`)) {
+                const optExtra = document.createElement("option");
+                optExtra.value = tanggalTersimpan;
+                const parts = tanggalTersimpan.split('-');
+                optExtra.textContent = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : tanggalTersimpan;
+                tglSelectAfterInit.appendChild(optExtra);
+            }
+            tglSelectAfterInit.value = tanggalTersimpan;
+        }
         if (typeof updateTotalStokBlok === 'function') updateTotalStokBlok(data.blok); 
         if (typeof updateInfoTransaksi === 'function') updateInfoTransaksi(data.blok); 
         if (typeof renderRekapStok === 'function') renderRekapStok(data.blok); // Panggil fungsi rekap Anda
