@@ -2,7 +2,6 @@ import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/9.22.0
 import { initPrinterMonitor } from "./printer-monitor.js";
 
 
-
 // --- 1. INISIALISASI ---
 // Gunakan window.app untuk mengakses instance firebase yang sudah ada di main.js
 const db = window.db; 
@@ -633,6 +632,7 @@ window.simpanTransaksiBlok = async function() {
         }
 
         miuiAlert("Sukses! Data tersimpan.");
+        const tanggalTersimpan = data.tanggal;
         
         // Refresh UI
         if(typeof resetFormTransaksi === 'function') resetFormTransaksi();
