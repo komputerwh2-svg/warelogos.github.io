@@ -2240,6 +2240,90 @@ window.bukaSubPagePaketPajang = bukaSubPagePaketPajang;
 window.tutupSubPagePaketPajang = tutupSubPagePaketPajang;
 
 
+// --- PART 5: BUKA & TUTUP SUBPAGE LABEL ARSIP ---
+function bukaSubPageLabelArsip() {
+    const container = document.getElementById('subpage-label-arsip-container');
+
+    if (!container) {
+        console.error("Wadah 'subpage-label-arsip-container' tidak ditemukan di index.html!");
+        return;
+    }
+
+    const subpage = document.getElementById('subpage-label');
+
+    // Jika sudah ada (sudah pernah di-fetch), langsung buka
+    if (subpage) {
+        subpage.classList.remove('translate-x-full');
+        if (typeof window.initLabelArsip === 'function') {
+            window.initLabelArsip();
+        }
+        return;
+    }
+
+    const prefix = window.location.pathname.includes('/warelogos.github.io')
+        ? '/warelogos.github.io/'
+        : '';
+    const htmlPath = `${prefix}apps/label.html`;
+    const scriptPath = `${prefix}js/label.js`;
+
+    fetch(htmlPath)
+        .then(response => {
+            if (!response.ok) throw new Error(`Gagal mengambil file ${htmlPath}`);
+            return response.text();
+        })
+        .then(htmlContent => {
+            container.innerHTML = htmlContent;
+
+            const existingScript = document.querySelector(`script[src="${scriptPath}"], script[src="js/label.js"]`);
+            const jalankanInisialisasi = () => {
+                if (typeof window.initLabelArsip === 'function') {
+                    window.initLabelArsip();
+                }
+
+                const elemenBaru = document.getElementById('subpage-label');
+                if (elemenBaru) {
+                    setTimeout(() => {
+                        elemenBaru.classList.remove('translate-x-full');
+                    }, 50);
+                }
+            };
+
+            if (existingScript && typeof window.initLabelArsip === 'function') {
+                jalankanInisialisasi();
+                return;
+            }
+
+            const script = document.createElement('script');
+            script.src = scriptPath;
+            script.onload = jalankanInisialisasi;
+            script.onerror = () => {
+                if (typeof miuiAlert === 'function') {
+                    miuiAlert("Sistem Gagal Memuat Script Label Arsip!");
+                }
+            };
+            document.body.appendChild(script);
+        })
+        .catch(error => {
+            console.error(error);
+            if (typeof miuiAlert === 'function') {
+                miuiAlert("Sistem Gagal Memuat Template Label Arsip!");
+            }
+        });
+}
+
+window.tutupSubPageLabelArsip = function() {
+    const subpage = document.getElementById('subpage-label');
+    if (subpage) {
+        subpage.classList.add('translate-x-full');
+    }
+};
+
+window.bukaSubPageLabelArsip = bukaSubPageLabelArsip;
+window.bukaViewLabelArsip = bukaSubPageLabelArsip;
+window.tutupSubPageLabelArsip = tutupSubPageLabelArsip;
+window.tutupViewLabelArsip = tutupSubPageLabelArsip;
+
+
 // Fungsi untuk membuka subpage Tanda Terima
 function bukaSubPageTandaTerima(tabAwal = 'WH') {
     const container = document.getElementById('subpage-tanda-terima-container');
@@ -3570,6 +3654,7 @@ window.muatHistoriPalet = muatHistoriPalet;
 window.hapusHistoriPalet = hapusHistoriPalet;
 
 
+
 // Fungsi untuk membuka modal Berita Acara
 const RTDB_URL = "https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app";
 let listSementaraItemBA = [];
@@ -4206,6 +4291,7 @@ window.muatHistoriBeritaAcara = async function() {
         container.innerHTML = `<div class="text-center text-xs text-red-500 py-3">Gagal memuat histori.</div>`;
     }
 };
+
 
 window.hapusBeritaAcara = async function(key) {
     if (!confirm("Yakin ingin menghapus riwayat berita acara ini?")) return;
