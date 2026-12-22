@@ -1,0 +1,171 @@
+<div id="subpage-label" class="fixed inset-0 bg-[#f4f4f4] z-[60] translate-x-full transition-transform duration-300 ease-in-out flex flex-col font-sans select-none overflow-hidden">
+
+    <!-- Header -->
+    <div class="w-full h-auto min-h-[60px] flex items-center justify-between gap-2 px-3 shadow-md relative z-10 shrink-0"
+        style="background: linear-gradient(to bottom, #3c3c3c, #2a2a2a); border-bottom: 1px solid #1a1a1a;">
+
+        <!-- Bagian Kiri: Tombol Kembali & Judul -->
+        <div class="flex items-center gap-2.5 sm:gap-3 py-2 min-w-0">
+            <button type="button" onclick="tutupSubPageLabelArsip()"
+                class="miui-btn-back flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded text-xs font-bold text-orange-400 shadow-inner shrink-0 whitespace-nowrap">
+                <i class="fa-solid fa-chevron-left text-sm"></i>
+                <span>Kembali</span>
+            </button>
+
+            <div class="h-7 w-[1px] bg-white/10 shrink-0"></div>
+
+            <div class="flex items-baseline gap-2 min-w-0">
+                <h1 class="text-white font-bold text-[13px] sm:text-[14px] tracking-wide drop-shadow-md truncate">
+                    Label Arsip
+                </h1>
+                <span id="la_badgePeriodeHeader" class="hidden sm:inline text-orange-400 font-mono font-bold text-[11px] tracking-wide whitespace-nowrap"></span>
+            </div>
+        </div>
+
+        <!-- Bagian Kanan: Tombol Cetak & Reset -->
+        <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="cetakLabelArsip()"
+                class="px-3 py-1.5 rounded-lg text-[11px] font-black uppercase text-white bg-blue-600 hover:bg-blue-700 active:scale-95 border border-blue-400/50 transition flex items-center gap-1.5 shadow whitespace-nowrap">
+                <i class="fa-solid fa-print"></i>
+                <span>Cetak</span>
+            </button>
+            <button type="button" onclick="resetFormLabelArsip()"
+                class="px-3 py-1.5 rounded-lg text-[11px] font-black uppercase text-white bg-orange-600 hover:bg-orange-700 active:scale-95 border border-orange-400/50 transition flex items-center gap-1.5 shadow whitespace-nowrap">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span>Reset</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content Area (Kiri Input | Kanan Pratinjau) -->
+    <div class="flex-1 overflow-y-auto p-3 sm:p-5 bg-[#f4f4f4] miui-custom-scroll">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+            <!-- PANEL KIRI: FORM INPUT LABEL ARSIP -->
+            <div class="lg:col-span-5 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-orange-500 space-y-4">
+
+                <!-- Header Form Input -->
+                <div class="flex items-center justify-between gap-2 border-b border-orange-100 pb-3">
+                    <h3 class="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider flex items-center gap-2 min-w-0">
+                        <i class="fa-solid fa-box-archive text-orange-600 shrink-0"></i>
+                        <span class="truncate">Form Input Label Arsip</span>
+                    </h3>
+                </div>
+
+                <!-- 1. Identitas & Periode -->
+                <div class="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-orange-200 space-y-3">
+                    <h4 class="text-[10px] font-black text-orange-600 uppercase tracking-wider">
+                        1. Identitas & Periode
+                    </h4>
+
+                    <div>
+                        <label for="la_unit" class="text-[10px] font-black text-slate-500 uppercase block mb-1">Unit / Gudang</label>
+                        <input type="text" id="la_unit" value="WH-2" oninput="renderPreviewLabelArsip()" placeholder="WH-2 / WH-3"
+                            class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase focus:outline-none focus:border-orange-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="la_bulan" class="text-[10px] font-black text-slate-500 uppercase block mb-1">Periode Bulan</label>
+                            <input type="text" id="la_bulan" list="la_listBulan" autocomplete="off"
+                                oninput="renderPreviewLabelArsip()" placeholder="Pilih atau ketik bulan..."
+                                class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white placeholder:font-normal focus:outline-none focus:border-orange-500">
+                            <datalist id="la_listBulan">
+                                <option value="Januari"></option>
+                                <option value="Februari"></option>
+                                <option value="Maret"></option>
+                                <option value="April"></option>
+                                <option value="Mei"></option>
+                                <option value="Juni"></option>
+                                <option value="Juli"></option>
+                                <option value="Agustus"></option>
+                                <option value="September"></option>
+                                <option value="Oktober"></option>
+                                <option value="November"></option>
+                                <option value="Desember"></option>
+                            </datalist>
+                        </div>
+                        <div>
+                            <label for="la_tahun" class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tahun</label>
+                            <input type="text" id="la_tahun" list="la_listTahun" value="2026" autocomplete="off"
+                                oninput="renderPreviewLabelArsip()" placeholder="2026"
+                                class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white focus:outline-none focus:border-orange-500">
+                            <datalist id="la_listTahun"></datalist>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="la_judul" class="text-[10px] font-black text-slate-500 uppercase block mb-1">Judul / Kategori Utama</label>
+                        <input type="text" id="la_judul" value="ARSIP" oninput="renderPreviewLabelArsip()" placeholder="ARSIP / ARSIP DO"
+                            class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white uppercase focus:outline-none focus:border-orange-500">
+                    </div>
+                </div>
+
+                <!-- 2. Daftar Isi Dokumen -->
+                <div class="bg-orange-50/60 p-3.5 sm:p-4 rounded-xl border border-orange-200 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-[10px] font-black text-orange-600 uppercase tracking-wider">
+                            2. Daftar Isi Dokumen
+                        </h4>
+                        <span id="la_countItem" class="px-2 py-0.5 rounded bg-orange-200/80 text-orange-900 text-[10px] font-mono font-bold">0 item</span>
+                    </div>
+
+                    <div class="flex gap-1.5">
+                        <input type="text" id="la_inputItem"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault();tambahItemLabelArsip();}"
+                            placeholder="Ketik dokumen (mis: Kartu stok)..."
+                            class="flex-1 p-2 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white placeholder:font-normal focus:outline-none focus:border-orange-500">
+                        <button type="button" onclick="tambahItemLabelArsip()"
+                            class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-2 rounded-lg text-xs font-black shadow transition shrink-0">
+                            <i class="fa-solid fa-plus"></i>
+                        </button>
+                    </div>
+
+                    <!-- Preset Cepat -->
+                    <div class="flex flex-wrap gap-1 pt-0.5">
+                        <button type="button" onclick="tambahPresetItemLA('Jadwal & DO')" class="text-[10px] font-bold bg-white hover:bg-orange-100 text-slate-700 hover:text-orange-700 px-2 py-0.5 rounded border border-orange-200">+ Jadwal & DO</button>
+                        <button type="button" onclick="tambahPresetItemLA('Kartu Stok')" class="text-[10px] font-bold bg-white hover:bg-orange-100 text-slate-700 hover:text-orange-700 px-2 py-0.5 rounded border border-orange-200">+ Kartu Stok</button>
+                        <button type="button" onclick="tambahPresetItemLA('Undercheck QC')" class="text-[10px] font-bold bg-white hover:bg-orange-100 text-slate-700 hover:text-orange-700 px-2 py-0.5 rounded border border-orange-200">+ Undercheck QC</button>
+                        <button type="button" onclick="tambahPresetItemLA('Mutasi Gudang')" class="text-[10px] font-bold bg-white hover:bg-orange-100 text-slate-700 hover:text-orange-700 px-2 py-0.5 rounded border border-orange-200">+ Mutasi Gudang</button>
+                        <button type="button" onclick="tambahPresetItemLA('Langsir Gudang')" class="text-[10px] font-bold bg-white hover:bg-orange-100 text-slate-700 hover:text-orange-700 px-2 py-0.5 rounded border border-orange-200">+ Langsir Gudang</button>
+                        <button type="button" onclick="tambahPresetItemLA('Incoming')" class="text-[10px] font-bold bg-white hover:bg-orange-100 text-slate-700 hover:text-orange-700 px-2 py-0.5 rounded border border-orange-200">+ Incoming</button>
+                    </div>
+
+                    <div id="la_daftarItemBox" class="mt-1 flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1 miui-custom-scroll"></div>
+                </div>
+
+                <!-- 3. Pengaturan Cetak -->
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                        <label for="la_jumlahCopy" class="text-[10px] font-black text-slate-500 uppercase block mb-1">Jumlah Lembar</label>
+                        <input type="number" id="la_jumlahCopy" value="1" min="1" max="20" oninput="renderPreviewLabelArsip()"
+                            class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white focus:outline-none focus:border-orange-500">
+                    </div>
+                    <div>
+                        <label for="la_catatan" class="text-[10px] font-black text-slate-500 uppercase block mb-1">Catatan (Opsional)</label>
+                        <input type="text" id="la_catatan" oninput="renderPreviewLabelArsip()" placeholder="Mis: Retensi 5 Thn"
+                            class="w-full p-2.5 text-xs font-bold text-slate-800 border border-orange-300 rounded-lg bg-white placeholder:font-normal focus:outline-none focus:border-orange-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL KANAN: PRATINJAU LABEL ARSIP -->
+            <div class="lg:col-span-7 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-orange-500 flex flex-col min-h-[420px]">
+                <div class="flex items-center justify-between gap-2 border-b border-orange-100 pb-3 mb-4 shrink-0">
+                    <h3 class="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-eye text-orange-600"></i>
+                        <span>Pratinjau Label Arsip</span>
+                    </h3>
+                    <span class="text-[10px] font-mono font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-md">
+                        FORMAT: LABEL BOX ARSIP
+                    </span>
+                </div>
+
+                <div id="la_areaPratinjau" class="flex-1 bg-slate-200/70 rounded-xl p-4 sm:p-6 flex flex-col items-center justify-start gap-4 overflow-y-auto miui-custom-scroll">
+                    <!-- Diisi otomatis oleh renderPreviewLabelArsip() -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
