@@ -2046,15 +2046,35 @@ window.isiDataReferensiModal = function() {
 window.muatDropdownKodeDariStokBlok = async function() {
     const selectKode = document.getElementById('select-kode-ambil');
     if (!selectKode) return;
-    
+
     selectKode.innerHTML = '<option value="">-- Pilih Kode Barang --</option>';
 
     try {
+        // Pastikan master barang tersedia untuk membaca INISIAL
+        if (!window.cacheMasterBarang || Object.keys(window.cacheMasterBarang).length === 0) {
+            if (typeof window.loadMasterBarang === 'function') {
+                await window.loadMasterBarang();
+            }
+        }
+
         const FIREBASE_URL = "https://bank-data-cbd97-default-rtdb.asia-southeast1.firebasedatabase.app/";
         const response = await fetch(`${FIREBASE_URL}stok_blok.json`);
         const allData = await response.json();
-        
+
         if (!allData) return;
+
+        const masterCache = window.cacheMasterBarang || {};
+        const masterMapUpper = {};
+        Object.keys(masterCache).forEach(k => {
+            masterMapUpper[k.trim().toUpperCase()] = masterCache[k];
+        });
+
+        const getInisial = (kode) => {
+            const cleanKode = String(kode || '').trim().toUpperCase();
+            const info = masterMapUpper[cleanKode];
+            const inisial = info ? (info.INISIAL || info.inisial || '') : '';
+            return String(inisial || cleanKode).trim().toUpperCase();
+        };
 
         let setKodeUnik = new Set();
         Object.keys(allData).forEach(namaBlok => {
@@ -2066,14 +2086,22 @@ window.muatDropdownKodeDariStokBlok = async function() {
             }
         });
 
-        Array.from(setKodeUnik).sort().forEach(kode => {
+        const sortedKode = Array.from(setKodeUnik).sort((a, b) => {
+            const inisialA = getInisial(a);
+            const inisialB = getInisial(b);
+            const cmpInisial = inisialA.localeCompare(inisialB, 'id', { sensitivity: 'base' });
+            if (cmpInisial !== 0) return cmpInisial;
+            return String(a).localeCompare(String(b), 'id', { sensitivity: 'base' });
+        });
+
+        sortedKode.forEach(kode => {
             const opt = document.createElement('option');
             opt.value = kode;
             opt.text = kode;
             selectKode.appendChild(opt);
         });
 
-        console.log("Dropdown kode barang berhasil dimuat dari stok_blok sejumlah:", setKodeUnik.size);
+        console.log("Dropdown kode barang berhasil dimuat & diurutkan per inisial dari stok_blok sejumlah:", setKodeUnik.size);
     } catch (e) {
         console.error("Gagal memuat daftar kode barang dari stok_blok:", e);
     }
