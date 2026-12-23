@@ -617,13 +617,26 @@
             </div>
 
             <div class="miui-group-box">
+                <div onclick="bukaSubPageLogAktivitas()" class="miui-item cursor-pointer hover:bg-orange-50/50 transition">
+                    <div class="flex items-center gap-3">
+                        <div class="miui-icon-wrapper bg-[#f59e0b]"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                        <div>
+                            <span class="miui-item-text block">Log Aktivitas</span>
+                            <span id="info-status-log-aktivitas" class="text-[10px] text-gray-400 block font-normal">Memuat ringkasan aktivitas...</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="badge-total-log-aktivitas" class="bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full">0 log</span>
+                        <i class="fa-solid fa-chevron-right text-gray-400 text-[10px]"></i>
+                    </div>
+                </div>
                 <div class="miui-item">
                     <div class="flex items-center gap-3">
                         <div class="miui-icon-wrapper bg-[#8c9eff]"><i class="fa-solid fa-circle-info"></i></div>
                         <span class="miui-item-text">Tentang Aplikasi</span>
                     </div>
                     <div class="flex items-center text-gray-400 text-xs gap-1">
-                        <span class="bg-orange-500 text-white font-bold text-[9px] px-1.5 py-0.5 rounded-full">v3.6.1</span>
+                        <span class="bg-orange-500 text-white font-bold text-[9px] px-1.5 py-0.5 rounded-full">v23.12.2026</span>
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
                     </div>
                 </div>
@@ -760,6 +773,117 @@
             </div>
             <div class="bg-slate-50 px-6 py-3 flex justify-end border-t">
                 <button onclick="tutupModalPrinter()" class="bg-slate-300 hover:bg-slate-400 text-slate-800 px-4 py-2 rounded-xl text-sm font-bold transition">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SUB-PAGE LOG AKTIVITAS -->
+    <div id="subpage-log-aktivitas" class="hidden fixed inset-0 bg-[#f4f4f4] flex flex-col z-[60] select-none font-sans text-slate-800">
+        <!-- Header Sub-Page -->
+        <div class="w-full h-14 bg-gradient-to-b from-[#3c3c3c] to-[#2a2a2a] flex items-center justify-between px-3 shadow-md border-b border-[#1a1a1a] shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <button type="button" onclick="tutupSubPageLogAktivitas()" class="miui-btn-back flex items-center justify-center gap-1 px-3 py-1.5 rounded text-xs font-bold text-orange-400 shadow-inner shrink-0">
+                    <i class="fa-solid fa-chevron-left text-sm"></i>
+                    <span>Kembali</span>
+                </button>
+                <div class="flex items-center gap-2 min-w-0">
+                    <i class="fa-solid fa-clock-rotate-left text-orange-400 text-base shrink-0"></i>
+                    <h1 class="text-white font-semibold text-base md:text-lg tracking-wide drop-shadow-md truncate">Log Aktivitas</h1>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="renderSubPageLogAktivitas()" class="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1 transition">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span class="hidden sm:inline">Refresh</span>
+                </button>
+                <button type="button" onclick="bersihkanLogAktivitas()" class="px-2.5 py-1.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1 transition">
+                    <i class="fa-solid fa-trash"></i>
+                    <span class="hidden sm:inline">Hapus Log</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Konten Sub-Page -->
+        <div class="flex-1 overflow-y-auto p-3 md:p-5 space-y-4 max-w-5xl w-full mx-auto">
+            <!-- PANEL ATAS: WAKTU PENGGUNAAN TOTAL & SESI SAAT INI (BUKA S/D TUTUP) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Kotak 1: Waktu Penggunaan Total -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                            <i class="fa-solid fa-hourglass-half text-orange-500"></i> Waktu Penggunaan Total
+                        </span>
+                        <span id="log-badge-total-sesi" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
+                            0 Sesi
+                        </span>
+                    </div>
+                    <div id="log-waktu-total" class="text-2xl md:text-3xl font-black font-mono tabular-nums text-slate-900">
+                        00j 00m 00d
+                    </div>
+                    <div id="log-detail-total" class="text-[11px] text-slate-500">
+                        Akumulasi seluruh waktu pemakaian aplikasi di perangkat ini.
+                    </div>
+                </div>
+
+                <!-- Kotak 2: Waktu Penggunaan Saat Pertama Dibuka Sampai Ditutup -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                            <i class="fa-solid fa-door-open text-emerald-600"></i> Sesi Ini (Pertama Buka s/d Ditutup)
+                        </span>
+                        <span id="log-status-sesi" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Aktif Berjalan
+                        </span>
+                    </div>
+                    <div id="log-durasi-sesi" class="text-2xl md:text-3xl font-black font-mono tabular-nums text-emerald-700">
+                        00j 00m 00d
+                    </div>
+                    <div class="text-[11px] text-slate-600 space-y-0.5 pt-1 border-t border-slate-100">
+                        <div><b>Pertama Dibuka:</b> <span id="log-waktu-buka" class="font-mono">-</span></div>
+                        <div><b>Terakhir Ditutup / Keluar:</b> <span id="log-waktu-tutup" class="font-mono">-</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FILTER LIST LOG AKTIVITAS -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-black text-slate-700 flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-ul text-orange-500"></i> Daftar Log Aktivitas
+                    </span>
+                    <span id="log-jumlah-item" class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">0 aktivitas</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <label for="filter-log-periode" class="text-[11px] font-bold text-slate-500">Waktu:</label>
+                        <select id="filter-log-periode" onchange="renderListLogAktivitas()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:border-orange-500">
+                            <option value="ALL">Semua Waktu</option>
+                            <option value="TODAY">Hari Ini</option>
+                            <option value="WEEK">Minggu Ini</option>
+                            <option value="MONTH">Bulan Ini</option>
+                            <option value="YEAR">Tahun Ini</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <label for="filter-log-kategori" class="text-[11px] font-bold text-slate-500">Filter:</label>
+                        <select id="filter-log-kategori" onchange="renderListLogAktivitas()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:border-orange-500">
+                            <option value="ALL">Semua Aktivitas</option>
+                            <option value="SESI">Sesi Buka / Tutup</option>
+                            <option value="MENU">Menu & Sub-Page</option>
+                            <option value="SETELAN">Setelan & Sistem</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BAGIAN BAWAH: LIST LOG AKTIVITAS -->
+            <div id="list-log-aktivitas" class="space-y-2.5 pb-6">
+                <div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-400 italic">
+                    Memuat log aktivitas...
+                </div>
             </div>
         </div>
     </div>
