@@ -19,6 +19,115 @@ body {
     box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.05);
 }
 
+/* Lapisan redup lembut di atas wallpaper kustom tanpa merusak urutan layer */
+body.custom-wallpaper-active::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: var(--wallpaper-dim-overlay, rgba(10, 15, 25, 0.35));
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Pastikan teks di dalam item menu berlatar terang (seperti Setelan) tetap gelap dan terbaca */
+body.custom-wallpaper-active .miui-item .miui-item-text,
+body.custom-wallpaper-active .miui-item span {
+    color: inherit;
+    text-shadow: none;
+}
+
+/* Khusus label nama ikon di grid halaman utama / launcher */
+body.custom-wallpaper-active .launcher-icon-label,
+body.custom-wallpaper-active .app-label {
+    color: #ffffff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55);
+}
+
+
+#miui-theme-panel {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-size: 12px;
+}
+
+#miui-theme-panel.is-hidden {
+  display: none !important;
+}
+
+#miui-theme-panel .tm-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#miui-theme-panel .tm-label-muted {
+  display: block;
+  font-size: 11px;
+  color: #475569;
+  margin-bottom: 4px;
+}
+
+#miui-theme-panel .tm-active-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+#miui-theme-panel .tm-reset-btn {
+  background-color: #ff6700;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#miui-theme-panel .tm-reset-btn:hover {
+  background-color: #e65c00;
+}
+
+#miui-theme-panel .tm-section {
+  margin-top: 10px;
+}
+
+#miui-theme-panel .tm-file-input {
+  display: block;
+  width: 100%;
+  font-size: 11px;
+  color: #1e293b;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 8px;
+  box-sizing: border-box;
+}
+
+#miui-theme-panel .tm-theme-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#miui-theme-panel .tm-status {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #334155;
+  min-height: 14px;
+}
+
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
