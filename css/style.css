@@ -24,23 +24,61 @@ body.custom-wallpaper-active::before {
     content: "";
     position: fixed;
     inset: 0;
-    background: var(--wallpaper-dim-overlay, rgba(10, 15, 25, 0.35));
+    background: var(--wallpaper-dim-overlay, rgba(10, 15, 25, 0.25));
     pointer-events: none;
     z-index: 0;
 }
 
-/* Pastikan teks di dalam item menu berlatar terang (seperti Setelan) tetap gelap dan terbaca */
+/* Pastikan halaman & item Setelan tetap kontras dan tidak memudar */
+body.custom-wallpaper-active .miui-group-box,
+body.custom-wallpaper-active .miui-item {
+    background-color: #ffffff;
+    color: #0f172a;
+}
+
 body.custom-wallpaper-active .miui-item .miui-item-text,
 body.custom-wallpaper-active .miui-item span {
-    color: inherit;
+    color: #0f172a;
     text-shadow: none;
 }
 
-/* Khusus label nama ikon di grid halaman utama / launcher */
+/* Jika tema gelap (Dark Slate Pro) aktif, pertahankan Setelan tetap gelap & jelas */
+html[data-theme-active="dark-slate-pro"] body.custom-wallpaper-active .miui-group-box,
+html[data-theme-active="dark-slate-pro"] body.custom-wallpaper-active .miui-item,
+body.theme-dark-slate-pro.custom-wallpaper-active .miui-group-box,
+body.theme-dark-slate-pro.custom-wallpaper-active .miui-item {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+}
+
+html[data-theme-active="dark-slate-pro"] body.custom-wallpaper-active .miui-item .miui-item-text,
+html[data-theme-active="dark-slate-pro"] body.custom-wallpaper-active .miui-item span,
+body.theme-dark-slate-pro.custom-wallpaper-active .miui-item .miui-item-text,
+body.theme-dark-slate-pro.custom-wallpaper-active .miui-item span {
+    color: #f8fafc !important;
+    text-shadow: none !important;
+}
+
+/* Label nama ikon di home screen menyesuaikan warna/kecerahan wallpaper */
 body.custom-wallpaper-active .launcher-icon-label,
-body.custom-wallpaper-active .app-label {
+body.custom-wallpaper-active .app-label,
+body.custom-wallpaper-active .home-app-label,
+body.custom-wallpaper-active [data-app-label] {
     color: #ffffff;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.65);
+}
+
+/* Jika wallpaper terdeteksi terang, ubah label ikon menjadi gelap agar kontras */
+html[data-wallpaper-tone="light"] body.custom-wallpaper-active .launcher-icon-label,
+html[data-wallpaper-tone="light"] body.custom-wallpaper-active .app-label,
+html[data-wallpaper-tone="light"] body.custom-wallpaper-active .home-app-label,
+html[data-wallpaper-tone="light"] body.custom-wallpaper-active [data-app-label],
+body[data-wallpaper-tone="light"].custom-wallpaper-active .launcher-icon-label,
+body[data-wallpaper-tone="light"].custom-wallpaper-active .app-label,
+body[data-wallpaper-tone="light"].custom-wallpaper-active .home-app-label,
+body[data-wallpaper-tone="light"].custom-wallpaper-active [data-app-label] {
+    color: #0f172a;
+    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9), 0 0 6px rgba(255, 255, 255, 0.75);
 }
 
 
