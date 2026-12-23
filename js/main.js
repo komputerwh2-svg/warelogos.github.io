@@ -306,6 +306,235 @@ fetchWeather();
 setInterval(fetchWeather, 15 * 60 * 1000);
 
 
+// =========================================================================
+// SUB-PAGE TENTANG APLIKASI & LOG UPDATE WARELOGOS
+// =========================================================================
+const TENTANG_APLIKASI_VERSI = 'v23.12.2026';
+const LOG_UPDATE_STORAGE_KEY = 'warelogos_log_update_v1';
+
+const DAFTAR_APLIKASI_WARELOGOS = [
+    {
+        nama: 'Ceklist Muat & Muat WH-3',
+        kelompok: 'Operasional Muat',
+        deskripsi: 'Pengolahan data muatan, impor DO/FDN, rekap item, arsip ceklist, dan pemantauan muatan WH-2 & WH-3.'
+    },
+    {
+        nama: 'Stok WH, Rekap Blok & Mutasi',
+        kelompok: 'Manajemen Stok',
+        deskripsi: 'Pemantauan stok gudang, rekap blok, mutasi/penyesuaian rak, langsir, ceklist rak, dan stok opname.'
+    },
+    {
+        nama: 'Administrasi Dokumen & Klaim',
+        kelompok: 'Dokumen & Titipan',
+        deskripsi: 'Tanda terima, TT ongkir, berita acara, surat palet, rak kosong, DO trobel, paket pajang, barang export, dan klaim.'
+    },
+    {
+        nama: 'Label Arsip, Recall & Solar Forklift',
+        kelompok: 'Utilitas Gudang',
+        deskripsi: 'Pencetakan label arsip, penanganan recall, pencatatan pengisian solar forklift, dan master/bank data.'
+    },
+    {
+        nama: 'Jadwal Driver (JADILO) & StoMo',
+        kelompok: 'Web Terhubung',
+        deskripsi: 'Akses terintegrasi ke jadwal pengiriman driver (JADILO) dan layanan StoMo dari lingkungan aplikasi.'
+    },
+    {
+        nama: 'Firebase Sync & Printer Cloud WH-2',
+        kelompok: 'Sinkronisasi & Cetak',
+        deskripsi: 'Sinkronisasi data/antrean cetak dengan Firebase dan pengelolaan print job WH-2.'
+    }
+];
+
+const LOG_UPDATE_BAWAAN = [
+    {
+        id: 'upd-2026-12-23-log',
+        versi: 'v23.12.2026',
+        tanggal: '23/12/2026',
+        judul: 'Log Aktivitas, Tracker Waktu & Filter Periode',
+        poin: [
+            'Menambahkan pencatatan log aktivitas otomatis per navigasi sub-page & menu (termasuk sub-page asinkron dan translate-x-full).',
+            'Menambahkan tracker total waktu penggunaan, jumlah sesi, dan durasi sesi berjalan.',
+            'Menambahkan filter periode waktu (Semua Waktu, Hari Ini, Minggu Ini, Bulan Ini, Tahun Ini) berdampingan dengan filter kategori.'
+        ]
+    },
+    {
+        id: 'upd-2026-05-13-jadilo',
+        versi: 'v0.1.4 & v0.1.3',
+        tanggal: '13/05/2026',
+        judul: 'Pembaruan Jadwal Driver (JADILO)',
+        poin: [
+            'Menambahkan Smart Login Shield, chat interaktif dengan stempel waktu lokal, indikator baca/kehadiran, dukungan PWA offline, dan notifikasi sistem (v0.1.4).',
+            'Menambahkan rendering aman asinkron, sinkronisasi keamanan dua lapis, dan perbaikan parameter tombol (v0.1.3).'
+        ]
+    },
+    {
+        id: 'upd-2026-wh-sync',
+        versi: 'Riwayat WH-2 / WH-3',
+        tanggal: '2025 - 2026',
+        judul: 'Pengembangan Operasional WH-2, WH-3 & Sinkronisasi Stok',
+        poin: [
+            'Penyempurnaan alur operasional WH-2 dan WH-3, penyesuaian rak/mutasi, ceklist, dan utilitas stok.',
+            'Integrasi skrip sinkronisasi data stok dan pemantauan blok gudang.'
+        ]
+    }
+];
+
+function ambilDaftarLogUpdate() {
+    try {
+        const raw = localStorage.getItem(LOG_UPDATE_STORAGE_KEY);
+        if (!raw) return [...LOG_UPDATE_BAWAAN];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length ? parsed : [...LOG_UPDATE_BAWAAN];
+    } catch (e) {
+        return [...LOG_UPDATE_BAWAAN];
+    }
+}
+
+function simpanDaftarLogUpdate(list) {
+    try {
+        localStorage.setItem(LOG_UPDATE_STORAGE_KEY, JSON.stringify(list));
+    } catch (e) {
+        console.warn('Gagal menyimpan log update:', e);
+    }
+}
+
+window.renderDaftarAplikasiWarelogos = function() {
+    const container = document.getElementById('ta-daftar-aplikasi');
+    const badgeJumlah = document.getElementById('ta-jumlah-modul');
+    if (!container) return;
+
+    if (badgeJumlah) {
+        badgeJumlah.textContent = `${DAFTAR_APLIKASI_WARELOGOS.length} modul`;
+    }
+
+    container.innerHTML = DAFTAR_APLIKASI_WARELOGOS.map((app) => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-black text-slate-800">${app.nama}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">
+                    ${app.kelompok}
+                </span>
+            </div>
+            <p class="text-[11px] text-slate-600 leading-relaxed">${app.deskripsi}</p>
+        </div>
+    `).join('');
+};
+
+window.renderLogUpdateAplikasi = function() {
+    const container = document.getElementById('ta-list-log-update');
+    const badgeJumlah = document.getElementById('ta-jumlah-update');
+    const cariInput = document.getElementById('ta-cari-update');
+    if (!container) return;
+
+    const kataKunci = (cariInput ? cariInput.value : '').trim().toLowerCase();
+    const semuaUpdate = ambilDaftarLogUpdate();
+    const difilter = !kataKunci
+        ? semuaUpdate
+        : semuaUpdate.filter((item) => {
+            const gabungan = [
+                item.versi || '',
+                item.tanggal || '',
+                item.judul || '',
+                ...(Array.isArray(item.poin) ? item.poin : [])
+            ].join(' ').toLowerCase();
+            return gabungan.includes(kataKunci);
+        });
+
+    if (badgeJumlah) {
+        badgeJumlah.textContent = `${difilter.length} catatan`;
+    }
+
+    if (!difilter.length) {
+        container.innerHTML = `
+            <div class="rounded-xl border border-slate-200 p-5 text-center text-xs text-slate-400 italic">
+                Tidak ada log update yang cocok dengan kata kunci tersebut.
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = difilter.map((item) => {
+        const poinHtml = Array.isArray(item.poin) && item.poin.length
+            ? `<ul class="list-disc pl-4 space-y-1 text-[11px] text-slate-600 mt-1.5">${item.poin.map(p => `<li>${p}</li>`).join('')}</ul>`
+            : '';
+
+        return `
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-black text-slate-800">${item.judul || 'Pembaruan Aplikasi'}</span>
+                        ${item.versi ? `<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 border border-orange-200">${item.versi}</span>` : ''}
+                    </div>
+                    <span class="text-[11px] font-mono text-slate-500">${item.tanggal || '-'}</span>
+                </div>
+                ${poinHtml}
+            </div>
+        `;
+    }).join('');
+};
+
+window.bukaFormTambahLogUpdate = function() {
+    const form = document.getElementById('ta-form-tambah-update');
+    const inputVersi = document.getElementById('ta-input-versi');
+    const inputTanggal = document.getElementById('ta-input-tanggal');
+    if (form) form.classList.remove('hidden');
+    if (inputVersi && !inputVersi.value) inputVersi.value = TENTANG_APLIKASI_VERSI;
+    if (inputTanggal && !inputTanggal.value) {
+        const d = new Date();
+        inputTanggal.value = d.toLocaleDateString('id-ID');
+    }
+};
+
+window.tutupFormTambahLogUpdate = function() {
+    const form = document.getElementById('ta-form-tambah-update');
+    if (form) form.classList.add('hidden');
+};
+
+window.simpanLogUpdateBaru = function() {
+    const versi = (document.getElementById('ta-input-versi')?.value || '').trim();
+    const tanggal = (document.getElementById('ta-input-tanggal')?.value || '').trim();
+    const judul = (document.getElementById('ta-input-judul')?.value || '').trim();
+    const mentahPoin = (document.getElementById('ta-input-poin')?.value || '').trim();
+
+    if (!judul && !mentahPoin) return;
+
+    const poin = mentahPoin
+        .split(/\r?\n|,/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+    const daftar = ambilDaftarLogUpdate();
+    daftar.unshift({
+        id: `upd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        versi: versi || TENTANG_APLIKASI_VERSI,
+        tanggal: tanggal || new Date().toLocaleDateString('id-ID'),
+        judul: judul || 'Catatan Pembaruan',
+        poin: poin.length ? poin : [judul]
+    });
+
+    simpanDaftarLogUpdate(daftar);
+    window.renderLogUpdateAplikasi();
+    window.tutupFormTambahLogUpdate();
+
+    if (document.getElementById('ta-input-judul')) document.getElementById('ta-input-judul').value = '';
+    if (document.getElementById('ta-input-poin')) document.getElementById('ta-input-poin').value = '';
+};
+
+window.bukaSubPageTentangAplikasi = function() {
+    const subpage = document.getElementById('subpage-tentang-aplikasi');
+    if (!subpage) return;
+    subpage.classList.remove('hidden');
+    window.renderDaftarAplikasiWarelogos();
+    window.renderLogUpdateAplikasi();
+};
+
+window.tutupSubPageTentangAplikasi = function() {
+    const subpage = document.getElementById('subpage-tentang-aplikasi');
+    if (!subpage) return;
+    subpage.classList.add('hidden');
+};
+
+
 
 // === MODUL SPEED TEST MANDIRI (TANPA LAYANAN Pihak Ketiga) ===
 let sedangTesSpeed = false;
@@ -1425,6 +1654,7 @@ const DAFTAR_HOOK_LOG = [
     { namaFn: 'bukaModalPrinter', judul: 'Kontrol Printer', kategori: 'SETELAN', detail: 'Membuka antrean print jobs', subpageId: '' },
     { namaFn: 'bukaModalAkunAdmin', judul: 'Pengaturan Akun Admin', kategori: 'SETELAN', detail: 'Membuka kredensial admin', subpageId: '' },
     { namaFn: 'bukaSubPageBankData', judul: 'Bank Data / Master Data', kategori: 'SETELAN', detail: 'Membuka sub-page Bank Data / Master Data', subpageId: 'subpage-bank-data' },
+    { namaFn: 'bukaSubPageTentangAplikasi', judul: 'Tentang Aplikasi', kategori: 'SETELAN', detail: 'Membuka informasi aplikasi & log update', subpageId: 'subpage-tentang-aplikasi' },
     { namaFn: 'bukaModalSpeedTest', judul: 'Tes Kecepatan Internet', kategori: 'MENU', detail: 'Membuka modal speed test', subpageId: '' },
     { namaFn: 'bukaSubPageRecall', judul: 'Recall', kategori: 'MENU', detail: 'Membuka sub-page Recall', subpageId: 'subpageRecall' },
     { namaFn: 'bukaSubPageCeklistMuat', judul: 'Ceklist Muat', kategori: 'MENU', detail: 'Membuka sub-page Ceklist Muat', subpageId: 'subpage-ceklist-muat' },
@@ -1755,7 +1985,7 @@ function initTrackerWaktuDanLog() {
     localStorage.setItem(LOG_STORAGE_KEYS.SESI_TERAKHIR_AKTIF_TS, String(nowTs));
     localStorage.setItem(LOG_STORAGE_KEYS.SESI_TUTUP_TEKS, 'Belum ditutup (sesi aktif)');
 
-    window.catatLogAktivitas('Aplikasi Dibuka', 'SESI', 'Pertama kali dibuka pada sesi aktif', '');
+    window.catatLogAktivitas('Halaman Utama', 'SESI', 'Pertama kali dibuka pada sesi aktif/kembali ke menu halaman utama', '');
 
     setInterval(() => {
         if (document.visibilityState === 'visible') {
