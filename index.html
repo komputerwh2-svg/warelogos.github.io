@@ -630,7 +630,7 @@
                         <i class="fa-solid fa-chevron-right text-gray-400 text-[10px]"></i>
                     </div>
                 </div>
-                <div class="miui-item">
+                <div class="miui-item cursor-pointer" onclick="bukaSubPageTentangAplikasi()">
                     <div class="flex items-center gap-3">
                         <div class="miui-icon-wrapper bg-[#8c9eff]"><i class="fa-solid fa-circle-info"></i></div>
                         <span class="miui-item-text">Tentang Aplikasi</span>
@@ -884,6 +884,167 @@
                 <div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-400 italic">
                     Memuat log aktivitas...
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SUB-PAGE TENTANG APLIKASI -->
+    <div id="subpage-tentang-aplikasi" class="fixed inset-0 bg-[#f1f5f9] z-[65] hidden flex-col font-sans select-none overflow-hidden">
+        <!-- Header -->
+        <div class="w-full h-auto min-h-[60px] flex items-center justify-between gap-2 px-3 shadow-md relative z-10 shrink-0"
+            style="background: linear-gradient(to bottom, #3c3c3c, #2a2a2a); border-bottom: 1px solid #1a1a1a;">
+            <div class="flex items-center gap-2.5 sm:gap-3 py-2 min-w-0">
+                <button type="button" onclick="tutupSubPageTentangAplikasi()"
+                    class="miui-btn-back flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded text-xs font-bold text-orange-400 shadow-inner shrink-0 whitespace-nowrap">
+                    <i class="fa-solid fa-chevron-left text-sm"></i>
+                    <span>Kembali</span>
+                </button>
+
+                <div class="h-7 w-[1px] bg-white/10 shrink-0"></div>
+
+                <div class="flex items-baseline gap-2 min-w-0">
+                    <h1 class="text-white font-bold text-[13px] sm:text-[14px] tracking-wide drop-shadow-md truncate">
+                        Tentang Aplikasi
+                    </h1>
+                    <span id="ta-badge-versi" class="text-orange-400 font-mono font-bold text-[11px] tracking-wide whitespace-nowrap">
+                        v23.12.2026
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="bukaFormTambahLogUpdate()"
+                    class="bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-plus text-[11px]"></i>
+                    <span>Tambah Log Update</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Konten -->
+        <div class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3.5">
+            <!-- Kartu Ringkasan Aplikasi -->
+            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                <div class="p-4 sm:p-5 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="w-8 h-8 rounded-xl bg-orange-500/20 border border-orange-400/40 text-orange-400 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-warehouse text-sm"></i>
+                            </span>
+                            <h2 class="text-sm sm:text-base font-black tracking-tight text-white">
+                                Warelogos — Sistem Operasional & Logistik WH
+                            </h2>
+                            <span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-orange-500 text-white shadow-2xs">
+                                v23.12.2026
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-300 leading-relaxed max-w-3xl">
+                            Platform operasional gudang WH-2 & WH-3, administrasi stok/muat, cetak label & dokumen, serta layanan web terhubung.
+                        </p>
+                    </div>
+
+                    <div class="flex sm:flex-col items-center sm:items-end justify-between gap-1.5 text-[11px] font-mono bg-white/5 border border-white/10 rounded-xl px-3 py-2 shrink-0">
+                        <div class="text-slate-200"><span class="text-slate-400">Pengelola:</span> <b>komputerwh2</b></div>
+                        <div class="text-orange-300"><span class="text-slate-400">Area:</span> <b>WH-2 & WH-3</b></div>
+                    </div>
+                </div>
+
+                <!-- Daftar Seluruh Aplikasi & Modul -->
+                <div class="p-4">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <span class="text-xs font-black text-slate-800 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
+                                <i class="fa-solid fa-cubes text-xs"></i>
+                            </span>
+                            Daftar Aplikasi & Modul Warelogos
+                        </span>
+                        <span id="ta-jumlah-modul" class="text-[11px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">
+                            0 modul
+                        </span>
+                    </div>
+                    <div id="ta-daftar-aplikasi" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+                </div>
+            </div>
+
+            <!-- Log Update / Riwayat Pembaruan -->
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 mb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-black text-slate-800 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
+                                <i class="fa-solid fa-clock-rotate-left text-xs"></i>
+                            </span>
+                            Log Update Aplikasi
+                        </span>
+                        <span id="ta-jumlah-update" class="text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full">
+                            0 catatan
+                        </span>
+                    </div>
+
+                    <div class="relative w-full sm:w-64">
+                        <i class="fa-solid fa-magnifying-glass text-[11px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input id="ta-cari-update" type="text" oninput="renderLogUpdateAplikasi()"
+                            placeholder="Cari versi, fitur, atau tanggal..."
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:bg-white focus:border-orange-500 transition">
+                    </div>
+                </div>
+
+                <!-- Form Tambah Log Update (Tersembunyi sampai diklik) -->
+                <div id="ta-form-tambah-update" class="hidden mb-3.5 p-3.5 rounded-xl bg-orange-50/80 border border-orange-200 space-y-2.5">
+                    <div class="text-[11px] font-black text-orange-800 uppercase tracking-wide flex items-center gap-1.5">
+                        <i class="fa-solid fa-pen-to-square"></i> Tambah Catatan Pembaruan
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input id="ta-input-versi" type="text" placeholder="Versi (misal: v23.12.2026)"
+                            class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-orange-500">
+                        <input id="ta-input-tanggal" type="text" placeholder="Tanggal (misal: 23/12/2026)"
+                            class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-orange-500">
+                        <input id="ta-input-judul" type="text" placeholder="Judul pembaruan singkat"
+                            class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-orange-500">
+                    </div>
+                    <textarea id="ta-input-poin" rows="2" placeholder="Tulis poin perubahan (pisahkan per baris atau koma)..."
+                        class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-orange-500"></textarea>
+                    <div class="flex items-center justify-end gap-2">
+                        <button type="button" onclick="tutupFormTambahLogUpdate()"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 transition">
+                            Batal
+                        </button>
+                        <button type="button" onclick="simpanLogUpdateBaru()"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white shadow-2xs transition">
+                            Simpan Log Update
+                        </button>
+                    </div>
+                </div>
+
+                <div id="ta-list-log-update" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Footer Tentang Aplikasi -->
+            <div class="w-full pt-8 pb-4 flex flex-col items-center border-t border-slate-200/80 dark:border-slate-900 mt-6 transition-colors">
+                <span class="text-[8px] font-black text-gray-400 dark:text-slate-600 uppercase tracking-[0.2em] mb-4">Developed & Powered by</span>
+                <div class="flex items-center justify-center gap-6">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 bg-black dark:bg-slate-800 rounded-lg flex items-center justify-center shadow-lg transition-colors">
+                            <span class="text-[12px] font-black text-white italic">A</span>
+                        </div>
+                        <div class="flex flex-col text-left leading-none">
+                            <span class="text-[10px] font-black text-gray-800 dark:text-slate-300">ARiA</span>
+                            <span class="text-[7px] text-gray-400 dark:text-slate-500 font-bold tracking-tighter uppercase">Dev Studio</span>
+                        </div>
+                    </div>
+
+                    <div class="h-6 w-[1px] bg-gray-300 dark:bg-slate-800"></div>
+
+                    <div class="flex items-center gap-2 opacity-75 dark:opacity-100 grayscale dark:grayscale-0 transition-all">
+                        <i class="fab fa-google text-lg text-slate-700 dark:text-blue-400"></i>
+                        <div class="flex flex-col text-left leading-none">
+                            <span class="text-[10px] font-black text-gray-800 dark:text-slate-300 uppercase tracking-wide">Gemini AI</span>
+                            <span class="text-[7px] text-gray-400 dark:text-slate-500 font-bold tracking-tighter uppercase">Core Engine</span>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="mt-8 text-[9px] text-gray-400 dark:text-slate-600 font-bold uppercase tracking-widest">© 2026 Nying_Nying Project</p>
             </div>
         </div>
     </div>
