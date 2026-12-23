@@ -1067,14 +1067,6 @@
                         </span>
                     </div>
                 </div>
-
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="bukaFormTambahLogUpdate()"
-                        class="bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition">
-                        <i class="fa-solid fa-plus text-[11px]"></i>
-                        <span>Tambah Log Update</span>
-                    </button>
-                </div>
             </div>
 
             <!-- Banner Ringkasan Warelogos -->
@@ -1143,33 +1135,6 @@
                         <input id="ta-cari-update" type="text" oninput="renderLogUpdateAplikasi()"
                             placeholder="Cari versi, fitur, atau tanggal..."
                             class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:bg-white focus:border-orange-500 transition">
-                    </div>
-                </div>
-
-                <!-- Form Tambah Log Update (Tersembunyi sampai diklik) -->
-                <div id="ta-form-tambah-update" class="hidden mb-3.5 p-3.5 rounded-xl bg-orange-50/80 border border-orange-200 space-y-2.5">
-                    <div class="text-[11px] font-black text-orange-800 uppercase tracking-wide flex items-center gap-1.5">
-                        <i class="fa-solid fa-pen-to-square"></i> Tambah Catatan Pembaruan
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <input id="ta-input-versi" type="text" placeholder="Versi (misal: v23.12.2026)"
-                            class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-orange-500">
-                        <input id="ta-input-tanggal" type="text" placeholder="Tanggal (misal: 23/12/2026)"
-                            class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-orange-500">
-                        <input id="ta-input-judul" type="text" placeholder="Judul pembaruan singkat"
-                            class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-orange-500">
-                    </div>
-                    <textarea id="ta-input-poin" rows="2" placeholder="Tulis poin perubahan (pisahkan per baris atau koma)..."
-                        class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-orange-500"></textarea>
-                    <div class="flex items-center justify-end gap-2">
-                        <button type="button" onclick="tutupFormTambahLogUpdate()"
-                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 transition">
-                            Batal
-                        </button>
-                        <button type="button" onclick="simpanLogUpdateBaru()"
-                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white shadow-2xs transition">
-                            Simpan Log Update
-                        </button>
                     </div>
                 </div>
 
@@ -2214,6 +2179,154 @@
                     .catch((err) => console.log('Gagal mendaftarkan Service Worker:', err));
             });
         }
+    </script>
+
+    <script>
+        (function () {
+            "use strict";
+
+            function setWallpaperTone(tone) {
+            var cleanTone = tone === "light" ? "light" : "dark";
+            document.documentElement.setAttribute("data-wallpaper-tone", cleanTone);
+            if (document.body) {
+                document.body.setAttribute("data-wallpaper-tone", cleanTone);
+            }
+            }
+
+            function analyzeImageBrightness(imgSrc) {
+            if (!imgSrc || typeof imgSrc !== "string") return;
+            var img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = function () {
+                try {
+                var canvas = document.createElement("canvas");
+                var size = 24;
+                canvas.width = size;
+                canvas.height = size;
+                var ctx = canvas.getContext("2d");
+                if (!ctx) return;
+                ctx.drawImage(img, 0, 0, size, size);
+                var data = ctx.getImageData(0, 0, size, size).data;
+                var totalLuma = 0;
+                var count = 0;
+
+                for (var i = 0; i < data.length; i += 4) {
+                    var alpha = data[i + 3] / 255;
+                    if (alpha <= 0.05) continue;
+                    var r = data[i] * alpha;
+                    var g = data[i + 1] * alpha;
+                    var b = data[i + 2] * alpha;
+                    var luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                    totalLuma += luma;
+                    count++;
+                }
+
+                if (count > 0) {
+                    var avgLuma = totalLuma / count;
+                    setWallpaperTone(avgLuma < 135 ? "dark" : "light");
+                }
+                } catch (_err) {
+                setWallpaperTone("dark");
+                }
+            };
+            img.onerror = function () {
+                setWallpaperTone("dark");
+            };
+            img.src = imgSrc;
+            }
+
+            function detectCurrentWallpaperTone() {
+            var wpImg = document.querySelector("#wallpaper-img, .wallpaper-img, [data-wallpaper-preview]");
+            if (wpImg && wpImg.getAttribute("src")) {
+                analyzeImageBrightness(wpImg.getAttribute("src"));
+                return;
+            }
+
+            var target = document.body || document.documentElement;
+            var bgImage = target ? getComputedStyle(target).backgroundImage : "";
+            var urlMatch = bgImage && bgImage.match(/url\(["']?(.*?)["']?\)/i);
+            if (urlMatch && urlMatch[1] && urlMatch[1].indexOf("data:image/svg+xml") !== 0) {
+                analyzeImageBrightness(urlMatch[1]);
+                return;
+            }
+
+            var bgColor = target ? getComputedStyle(target).backgroundColor : "";
+            var rgbMatch = bgColor && bgColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+            if (rgbMatch) {
+                var r = parseInt(rgbMatch[1], 10);
+                var g = parseInt(rgbMatch[2], 10);
+                var b = parseInt(rgbMatch[3], 10);
+                var luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                setWallpaperTone(luma < 135 ? "dark" : "light");
+                return;
+            }
+
+            var wpText = document.getElementById("info-status-wallpaper");
+            var rawText = wpText ? wpText.textContent.toLowerCase() : "";
+            if (/light|terang|white|putih|siang|day/.test(rawText)) {
+                setWallpaperTone("light");
+            } else if (rawText) {
+                setWallpaperTone("dark");
+            }
+            }
+
+            if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", detectCurrentWallpaperTone);
+            } else {
+            detectCurrentWallpaperTone();
+            }
+
+            document.addEventListener("change", function (e) {
+            var target = e.target;
+            if (!target) return;
+            if (target.type === "file" || (target.id && target.id.toLowerCase().indexOf("wallpaper") !== -1)) {
+                setTimeout(detectCurrentWallpaperTone, 150);
+            }
+            });
+
+            document.addEventListener("click", function (e) {
+            if (e.target && e.target.closest("[onclick*='Wallpaper'], [onclick*='wallpaper'], #btn-simpan-wallpaper, [id*='wallpaper']")) {
+                setTimeout(detectCurrentWallpaperTone, 200);
+            }
+            });
+        })();
+    </script>
+
+    <style id="warelogos-homescreen-force-contrast-css">
+        body.custom-wallpaper-active [class*="home"] span,
+        body.custom-wallpaper-active [class*="grid"] span,
+        body.custom-wallpaper-active [class*="icon"] span,
+        body.custom-wallpaper-active [class*="menu"] span,
+        body.custom-wallpaper-active [class*="app-item"] span,
+        body.custom-wallpaper-active [class*="shortcut"] span {
+            color: #ffffff !important;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 0 8px rgba(0, 0, 0, 0.85) !important;
+        }
+
+        /* Kembalikan teks di Setelan dan modal agar tidak ikut berwarna putih di atas latar terang */
+        body.custom-wallpaper-active .miui-item span,
+        body.custom-wallpaper-active .miui-group-box span,
+        body.custom-wallpaper-active [class*="modal"] span {
+            color: inherit !important;
+            text-shadow: none !important;
+        }
+    </style>
+
+    <script>
+        (function () {
+            document.addEventListener("click", function (e) {
+            var btn = e.target && e.target.closest("button, [role='button']");
+            if (!btn) return;
+            var txt = (btn.textContent || "").toLowerCase();
+            if (txt.indexOf("terapkan") !== -1 || txt.indexOf("tipis") !== -1 || txt.indexOf("sedang") !== -1 || txt.indexOf("tebal") !== -1 || txt.indexOf("default") !== -1) {
+                setTimeout(function () {
+                if (typeof window.detectCurrentWallpaperTone === "function") {
+                    window.detectCurrentWallpaperTone();
+                }
+                }, 250);
+            }
+            });
+        })();
     </script>
 
     <script>
