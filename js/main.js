@@ -3388,6 +3388,100 @@ window.tutupSubPageLabelArsip = tutupSubPageLabelArsip;
 window.tutupViewLabelArsip = tutupSubPageLabelArsip;
 
 
+function bukaSubPageMappingRak(initialQuery) {
+    const container = document.getElementById('subpage-mapping-rak-container');
+
+    if (!container) {
+        console.error("Wadah 'subpage-mapping-rak-container' tidak ditemukan di index.html!");
+        return;
+    }
+
+    const subpage = document.getElementById('subpage-mapping-rak');
+
+    const jalankanInisialisasi = () => {
+        if (typeof window.initMappingRakWH2 === 'function') {
+            window.initMappingRakWH2(initialQuery);
+        } else if (typeof window.renderMappingRakWH2 === 'function') {
+            if (typeof initialQuery === 'string') {
+                const qInput = document.getElementById('map-search-input');
+                if (qInput) qInput.value = initialQuery;
+            }
+            window.renderMappingRakWH2();
+        }
+    };
+
+    // Jika sudah ada (sudah pernah di-fetch), langsung buka
+    if (subpage) {
+        jalankanInisialisasi();
+        requestAnimationFrame(() => {
+            subpage.classList.remove('translate-x-full');
+            subpage.classList.add('translate-x-0');
+        });
+        return;
+    }
+
+    const prefix = window.location.pathname.includes('/warelogos.github.io')
+        ? '/warelogos.github.io/'
+        : '';
+    const htmlPath = `${prefix}apps/mapping.html`;
+    const scriptPath = `${prefix}js/mapping.js`;
+
+    fetch(htmlPath)
+        .then(response => {
+            if (!response.ok) throw new Error(`Gagal mengambil file ${htmlPath}`);
+            return response.text();
+        })
+        .then(htmlContent => {
+            container.innerHTML = htmlContent;
+
+            const existingScript = document.querySelector(`script[src="${scriptPath}"], script[src="js/mapping.js"]`);
+            const tampilkanDanInit = () => {
+                jalankanInisialisasi();
+                const elemenBaru = document.getElementById('subpage-mapping-rak');
+                if (elemenBaru) {
+                    setTimeout(() => {
+                        elemenBaru.classList.remove('translate-x-full');
+                        elemenBaru.classList.add('translate-x-0');
+                    }, 50);
+                }
+            };
+
+            if (existingScript && (typeof window.initMappingRakWH2 === 'function' || typeof window.renderMappingRakWH2 === 'function')) {
+                tampilkanDanInit();
+                return;
+            }
+
+            const script = document.createElement('script');
+            script.src = scriptPath;
+            script.onload = tampilkanDanInit;
+            script.onerror = () => {
+                if (typeof miuiAlert === 'function') {
+                    miuiAlert("Sistem Gagal Memuat Script Mapping Rak!");
+                }
+            };
+            document.body.appendChild(script);
+        })
+        .catch(error => {
+            console.error(error);
+            if (typeof miuiAlert === 'function') {
+                miuiAlert("Sistem Gagal Memuat Template Mapping Rak!");
+            }
+        });
+}
+
+window.tutupSubPageMappingRak = function () {
+    const subpage = document.getElementById('subpage-mapping-rak');
+    if (subpage) {
+        subpage.classList.add('translate-x-full');
+        subpage.classList.remove('translate-x-0');
+    }
+};
+
+window.bukaSubPageMappingRak = bukaSubPageMappingRak;
+window.bukaViewMappingRak = bukaSubPageMappingRak;
+window.tutupSubPageMappingRak = tutupSubPageMappingRak;
+window.tutupViewMappingRak = tutupSubPageMappingRak;
+
 // Fungsi untuk membuka subpage Tanda Terima
 function bukaSubPageTandaTerima(tabAwal = 'WH') {
     const container = document.getElementById('subpage-tanda-terima-container');
