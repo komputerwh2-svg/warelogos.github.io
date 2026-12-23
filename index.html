@@ -600,21 +600,65 @@
             </div>
 
             <div class="miui-group-box">
-                <div class="miui-item">
+                <div id="miui-item-tema" class="miui-item cursor-pointer" role="button" tabindex="0">
                     <div class="flex items-center gap-3">
-                        <div class="miui-icon-wrapper bg-[#b633ff]"><i class="fa-solid fa-palette"></i></div>
-                        <span class="miui-item-text">Tema</span>
+                    <div class="miui-icon-wrapper bg-[#b633ff]" data-theme-icon="setting-tema-bg">
+                        <i class="fa-solid fa-palette" data-theme-icon="setting-tema-icon"></i>
                     </div>
+                    <span class="miui-item-text">Tema</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                    <span id="miui-tema-badge" class="text-xs text-gray-500">MIUI v5</span>
                     <i class="fa-solid fa-chevron-right text-gray-400 text-[10px]"></i>
+                    </div>
                 </div>
-                <div class="miui-item">
+
+                <!-- Panel Pengelola Tema -->
+                <div id="miui-theme-panel" class="is-hidden">
+                    <div class="tm-top-row">
+                    <div>
+                        <div class="tm-label-muted">Tema Aktif</div>
+                        <div id="active-theme-label" class="tm-active-name">MIUI v5 (v5.0.0)</div>
+                    </div>
+                    <button id="btn-reset-miui-v5" type="button" class="tm-reset-btn">
+                        Kembalikan ke MIUI v5
+                    </button>
+                    </div>
+
+                    <div class="tm-section">
+                    <label for="input-import-theme-json" class="tm-label-muted">
+                        Import Paket Tema (.json)
+                    </label>
+                    <input
+                        id="input-import-theme-json"
+                        type="file"
+                        accept=".json,application/json"
+                        class="tm-file-input"
+                    />
+                    </div>
+
+                    <div class="tm-section">
+                    <div class="tm-label-muted">Daftar Tema Tersimpan</div>
+                    <div id="saved-theme-list" class="tm-theme-list"></div>
+                    </div>
+
+                    <div id="theme-status-msg" class="tm-status"></div>
+                </div>
+
+                <div onclick="bukaModalWallpaper()" class="miui-item cursor-pointer hover:bg-orange-50/50 transition">
                     <div class="flex items-center gap-3">
-                        <div class="miui-icon-wrapper bg-[#00d4a7]"><i class="fa-solid fa-image"></i></div>
-                        <span class="miui-item-text">Wallpaper</span>
+                    <div class="miui-icon-wrapper bg-[#00d4a7]"><i class="fa-solid fa-image"></i></div>
+                    <div>
+                        <span class="miui-item-text block">Wallpaper</span>
+                        <span id="info-status-wallpaper" class="text-[10px] text-gray-400 block font-normal">Default Bawaan</span>
                     </div>
-                    <i class="fa-solid fa-chevron-right text-gray-400 text-[10px]"></i>
+                    </div>
+                    <div class="flex items-center text-gray-400 text-xs gap-1">
+                    <span id="label-badge-wallpaper" class="text-[10px] font-bold text-slate-500">Default</span>
+                    <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </div>
                 </div>
-            </div>
+                </div>
 
             <div class="miui-group-box">
                 <div onclick="bukaSubPageLogAktivitas()" class="miui-item cursor-pointer hover:bg-orange-50/50 transition">
@@ -777,6 +821,116 @@
         </div>
     </div>
 
+    <!-- MODAL CUSTOM WALLPAPER PER PERANGKAT -->
+    <div id="modal-custom-wallpaper" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[9999] flex items-center justify-center p-4 select-none">
+        <div class="bg-[#e4e4e4] w-full max-w-md rounded-[14px] overflow-hidden shadow-2xl border border-[#b2b2b2] flex flex-col font-sans text-slate-800">
+            <!-- Header Modal -->
+            <div class="bg-gradient-to-b from-[#323232] to-[#202020] px-4 py-3 flex items-center justify-between border-b border-[#151515]">
+                <h3 class="text-white font-medium text-sm tracking-wide flex items-center gap-2">
+                    <i class="fa-solid fa-image text-emerald-400 text-xs"></i> Wallpaper Halaman Utama
+                </h3>
+                <button type="button" onclick="tutupModalWallpaper()" class="text-white hover:text-red-400 font-bold text-lg leading-none" title="Tutup">✕</button>
+            </div>
+
+            <!-- Isi Modal -->
+            <div class="p-4 space-y-3.5">
+                <!-- Area Preview Wallpaper + Simulasi Label Ikon -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-600 uppercase">Preview & Keterbacaan Teks:</span>
+                        <span id="preview-wallpaper-placeholder" class="text-[10px] font-bold text-slate-500">
+                            Preview Wallpaper Aktif
+                        </span>
+                    </div>
+                    <div id="preview-wallpaper-box"
+                        class="w-full h-44 rounded-xl border border-slate-300 overflow-hidden relative bg-slate-200 shadow-inner flex flex-col justify-between p-3">
+                        <!-- Simulasi Jam Kecil -->
+                        <div class="self-center bg-black/45 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full backdrop-blur-2xs">
+                            11 : 50
+                        </div>
+
+                        <!-- Simulasi Label Ikon di Atas Wallpaper -->
+                        <div class="grid grid-cols-3 gap-2 text-center">
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="w-7 h-7 rounded-lg bg-orange-500 text-white flex items-center justify-center text-xs shadow-sm">
+                                    <i class="fa-solid fa-clipboard-list"></i>
+                                </span>
+                                <span class="text-[10px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] truncate w-full">
+                                    Ceklist Muat
+                                </span>
+                            </div>
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="w-7 h-7 rounded-lg bg-sky-500 text-white flex items-center justify-center text-xs shadow-sm">
+                                    <i class="fa-solid fa-file-lines"></i>
+                                </span>
+                                <span class="text-[10px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] truncate w-full">
+                                    Berita Acara
+                                </span>
+                            </div>
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center text-xs shadow-sm">
+                                    <i class="fa-solid fa-truck"></i>
+                                </span>
+                                <span class="text-[10px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] truncate w-full">
+                                    Surat Jalan
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pilihan Antisipasi Kontras / Tingkat Redup -->
+                <div class="space-y-1">
+                    <label class="text-[11px] font-bold text-slate-600 uppercase block">
+                        Kerapatan Lapisan Pelindung Teks:
+                    </label>
+                    <div class="grid grid-cols-3 gap-1.5" id="wallpaper-dim-group">
+                        <button type="button" data-dim="light" onclick="pilihLevelRedupWallpaper('light')"
+                            class="dim-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 transition">
+                            Tipis (18%)
+                        </button>
+                        <button type="button" data-dim="medium" onclick="pilihLevelRedupWallpaper('medium')"
+                            class="dim-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border border-orange-500 bg-orange-500 text-white transition">
+                            Sedang (35%)
+                        </button>
+                        <button type="button" data-dim="strong" onclick="pilihLevelRedupWallpaper('strong')"
+                            class="dim-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 transition">
+                            Tebal (52%)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Input Pilih Gambar -->
+                <div class="space-y-1">
+                    <label for="input-file-wallpaper" class="text-[11px] font-bold text-slate-600 uppercase block">
+                        Pilih Gambar dari Perangkat Ini:
+                    </label>
+                    <input type="file" id="input-file-wallpaper" accept="image/*" onchange="handlePilihFileWallpaper(event)"
+                        class="w-full bg-white border border-[#c8c8c8] rounded-lg p-2 text-xs font-semibold text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-bold file:bg-orange-500 file:text-white hover:file:bg-orange-600 cursor-pointer">
+                    <p id="info-ukuran-wallpaper" class="text-[10px] text-slate-500">
+                        Gambar otomatis dioptimalkan agar hemat ruang penyimpanan perangkat ini.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Footer Tombol Aksi -->
+            <div class="grid grid-cols-3 border-t border-[#d0d0d0] bg-[#dbdbdb]">
+                <button type="button" onclick="resetWallpaperDefault()"
+                    class="py-3 text-xs font-bold text-slate-700 bg-gradient-to-b from-[#f2f2f2] to-[#e0e0e0] hover:bg-slate-200 border-r border-[#c4c4c4] transition">
+                    Default
+                </button>
+                <button type="button" onclick="tutupModalWallpaper()"
+                    class="py-3 text-xs font-bold text-slate-700 bg-gradient-to-b from-[#f2f2f2] to-[#e0e0e0] hover:bg-slate-200 border-r border-[#c4c4c4] transition">
+                    Batal
+                </button>
+                <button type="button" onclick="simpanWallpaperPerangkat()"
+                    class="py-3 text-xs font-bold text-white bg-gradient-to-b from-[#ff8b00] to-[#f36c00] hover:brightness-110 transition">
+                    Terapkan
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- SUB-PAGE LOG AKTIVITAS -->
     <div id="subpage-log-aktivitas" class="hidden fixed inset-0 bg-[#f4f4f4] flex flex-col z-[60] select-none font-sans text-slate-800">
         <!-- Header Sub-Page -->
@@ -889,43 +1043,43 @@
     </div>
 
     <!-- SUB-PAGE TENTANG APLIKASI -->
-    <div id="subpage-tentang-aplikasi" class="fixed inset-0 bg-[#f1f5f9] z-[65] hidden flex-col font-sans select-none overflow-hidden">
-        <!-- Header -->
-        <div class="w-full h-auto min-h-[60px] flex items-center justify-between gap-2 px-3 shadow-md relative z-10 shrink-0"
-            style="background: linear-gradient(to bottom, #3c3c3c, #2a2a2a); border-bottom: 1px solid #1a1a1a;">
-            <div class="flex items-center gap-2.5 sm:gap-3 py-2 min-w-0">
-                <button type="button" onclick="tutupSubPageTentangAplikasi()"
-                    class="miui-btn-back flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded text-xs font-bold text-orange-400 shadow-inner shrink-0 whitespace-nowrap">
-                    <i class="fa-solid fa-chevron-left text-sm"></i>
-                    <span>Kembali</span>
-                </button>
+    <div id="subpage-tentang-aplikasi" class="fixed inset-0 bg-[#f1f5f9] z-[65] hidden font-sans select-none overflow-y-auto miui-custom-scroll touch-pan-y">
+        <!-- BAGIAN ATAS STICKY (HEADER GELAP + BANNER WARE LOGOS) -->
+        <div class="sticky top-0 z-20 bg-[#f1f5f9] pb-2">
+            <!-- Header Gelap -->
+            <div class="w-full h-auto min-h-[60px] flex items-center justify-between gap-2 px-3 shadow-md relative"
+                style="background: linear-gradient(to bottom, #3c3c3c, #2a2a2a); border-bottom: 1px solid #1a1a1a;">
+                <div class="flex items-center gap-2.5 sm:gap-3 py-2 min-w-0">
+                    <button type="button" onclick="tutupSubPageTentangAplikasi()"
+                        class="miui-btn-back flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded text-xs font-bold text-orange-400 shadow-inner shrink-0 whitespace-nowrap">
+                        <i class="fa-solid fa-chevron-left text-sm"></i>
+                        <span>Kembali</span>
+                    </button>
 
-                <div class="h-7 w-[1px] bg-white/10 shrink-0"></div>
+                    <div class="h-7 w-[1px] bg-white/10 shrink-0"></div>
 
-                <div class="flex items-baseline gap-2 min-w-0">
-                    <h1 class="text-white font-bold text-[13px] sm:text-[14px] tracking-wide drop-shadow-md truncate">
-                        Tentang Aplikasi
-                    </h1>
-                    <span id="ta-badge-versi" class="text-orange-400 font-mono font-bold text-[11px] tracking-wide whitespace-nowrap">
-                        v23.12.2026
-                    </span>
+                    <div class="flex items-baseline gap-2 min-w-0">
+                        <h1 class="text-white font-bold text-[13px] sm:text-[14px] tracking-wide drop-shadow-md truncate">
+                            Tentang Aplikasi
+                        </h1>
+                        <span id="ta-badge-versi" class="text-orange-400 font-mono font-bold text-[11px] tracking-wide whitespace-nowrap">
+                            v23.12.2026
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="bukaFormTambahLogUpdate()"
+                        class="bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-plus text-[11px]"></i>
+                        <span>Tambah Log Update</span>
+                    </button>
                 </div>
             </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="bukaFormTambahLogUpdate()"
-                    class="bg-orange-500 hover:bg-orange-600 active:scale-[0.99] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition">
-                    <i class="fa-solid fa-plus text-[11px]"></i>
-                    <span>Tambah Log Update</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- Konten -->
-        <div class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3.5">
-            <!-- Kartu Ringkasan Aplikasi -->
-            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-                <div class="p-4 sm:p-5 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <!-- Banner Ringkasan Warelogos -->
+            <div class="px-3 sm:px-4 pt-3">
+                <div class="p-4 sm:p-5 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="space-y-1">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="w-8 h-8 rounded-xl bg-orange-500/20 border border-orange-400/40 text-orange-400 flex items-center justify-center shrink-0">
@@ -948,22 +1102,25 @@
                         <div class="text-orange-300"><span class="text-slate-400">Area:</span> <b>WH-2 & WH-3</b></div>
                     </div>
                 </div>
+            </div>
+        </div>
 
-                <!-- Daftar Seluruh Aplikasi & Modul -->
-                <div class="p-4">
-                    <div class="flex items-center justify-between gap-2 mb-3">
-                        <span class="text-xs font-black text-slate-800 flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
-                                <i class="fa-solid fa-cubes text-xs"></i>
-                            </span>
-                            Daftar Aplikasi & Modul Warelogos
+        <!-- KONTEN BAWAH (DAFTAR MODUL + LOG UPDATE + FOOTER) -->
+        <div class="px-3 sm:px-4 pt-1 pb-8 space-y-3.5 relative z-10">
+            <!-- Daftar Seluruh Aplikasi & Modul -->
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <span class="text-xs font-black text-slate-800 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
+                            <i class="fa-solid fa-cubes text-xs"></i>
                         </span>
-                        <span id="ta-jumlah-modul" class="text-[11px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">
-                            0 modul
-                        </span>
-                    </div>
-                    <div id="ta-daftar-aplikasi" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+                        Daftar Aplikasi & Modul Warelogos
+                    </span>
+                    <span id="ta-jumlah-modul" class="text-[11px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">
+                        0 modul
+                    </span>
                 </div>
+                <div id="ta-daftar-aplikasi" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
             </div>
 
             <!-- Log Update / Riwayat Pembaruan -->
@@ -1016,11 +1173,11 @@
                     </div>
                 </div>
 
-                <div id="ta-list-log-update" class="space-y-2.5"></div>
+                <div id="ta-list-log-update" class="max-h-80 overflow-y-auto miui-custom-scroll pr-1 space-y-2.5"></div>
             </div>
 
             <!-- Footer Tentang Aplikasi -->
-            <div class="w-full pt-8 pb-4 flex flex-col items-center border-t border-slate-200/80 dark:border-slate-900 mt-6 transition-colors">
+            <div class="w-full pt-8 pb-6 flex flex-col items-center border-t border-slate-200/80 dark:border-slate-900 mt-6 transition-colors">
                 <span class="text-[8px] font-black text-gray-400 dark:text-slate-600 uppercase tracking-[0.2em] mb-4">Developed & Powered by</span>
                 <div class="flex items-center justify-center gap-6">
                     <div class="flex items-center gap-2">
@@ -2058,6 +2215,186 @@
             });
         }
     </script>
+
+    <script>
+        (function () {
+            var STORAGE_KEY = "warelogos_custom_themes_v1";
+            var ACTIVE_KEY = "warelogos_active_theme_v1";
+
+            function loadList() {
+                try {
+                    var raw = localStorage.getItem(STORAGE_KEY);
+                    var arr = raw ? JSON.parse(raw) : [];
+                    return Array.isArray(arr) ? arr : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function saveList(arr) {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+            }
+
+            function setMsg(text) {
+                var el = document.getElementById("theme-status-msg");
+                if (el) el.textContent = text;
+            }
+
+            function syncThemeClasses(pack) {
+                var themeKey = String((pack && pack.id) || "miui-v5")
+                    .toLowerCase()
+                    .replace(/[^a-z0-9-_]/g, "-");
+
+                document.documentElement.setAttribute("data-theme-active", themeKey);
+
+                if (document.body) {
+                    var toRemove = [];
+                    document.body.classList.forEach(function (cls) {
+                        if (cls.indexOf("theme-") === 0) toRemove.push(cls);
+                    });
+                    toRemove.forEach(function (cls) {
+                        document.body.classList.remove(cls);
+                    });
+                    document.body.classList.add("theme-" + themeKey);
+                }
+            }
+
+            function applyPack(pack) {
+                if (!pack || typeof pack !== "object") return;
+                var root = document.documentElement;
+                var tokens = pack.tokens || pack.vars || {};
+                Object.keys(tokens).forEach(function (k) {
+                    if (String(k).indexOf("--") === 0) {
+                        root.style.setProperty(k, String(tokens[k]));
+                    }
+                });
+
+                syncThemeClasses(pack);
+                localStorage.setItem(ACTIVE_KEY, JSON.stringify(pack));
+
+                var activeLabel = document.getElementById("active-theme-label");
+                var badge = document.getElementById("miui-tema-badge");
+                var labelText = (pack.name || "Tema") + (pack.version ? " (v" + pack.version + ")" : "");
+                if (activeLabel) activeLabel.textContent = labelText;
+                if (badge) badge.textContent = pack.name || "Tema";
+            }
+
+            function renderList() {
+                var container = document.getElementById("saved-theme-list");
+                if (!container) return;
+                var list = loadList();
+                container.innerHTML = "";
+                if (!list.length) {
+                    container.textContent = "Belum ada tema tambahan.";
+                    return;
+                }
+                list.forEach(function (item) {
+                    var row = document.createElement("div");
+                    row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;font-size:11px;";
+
+                    var nameSpan = document.createElement("span");
+                    nameSpan.textContent = (item.name || item.id || "Tema") + (item.version ? " v" + item.version : "");
+                    nameSpan.style.fontWeight = "600";
+
+                    var btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.textContent = "Pakai";
+                    btn.style.cssText = "background:#ff6700;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;";
+                    btn.addEventListener("click", function () {
+                        applyPack(item);
+                        setMsg("Tema \"" + (item.name || item.id) + "\" diaktifkan.");
+                    });
+
+                    row.appendChild(nameSpan);
+                    row.appendChild(btn);
+                    container.appendChild(row);
+                });
+            }
+
+            document.addEventListener("change", function (e) {
+                var input = e.target && e.target.closest("#input-import-theme-json");
+                if (!input || !input.files || !input.files[0]) return;
+                var file = input.files[0];
+                var reader = new FileReader();
+                reader.onload = function () {
+                    try {
+                        var parsed = JSON.parse(String(reader.result || "{}"));
+                        var pack = {
+                            id: String(parsed.id || "theme-" + Date.now()),
+                            name: String(parsed.name || file.name.replace(/\.json$/i, "")),
+                            version: String(parsed.version || "1.0.0"),
+                            tokens: parsed.tokens || parsed.vars || {}
+                        };
+                        var list = loadList().filter(function (x) {
+                            return x.id !== pack.id;
+                        });
+                        list.push(pack);
+                        saveList(list);
+                        applyPack(pack);
+                        renderList();
+                        setMsg("Berhasil memuat: " + pack.name);
+                    } catch (err) {
+                        setMsg("Gagal baca JSON: " + (err && err.message ? err.message : "format salah"));
+                    }
+                };
+                reader.readAsText(file);
+            });
+
+            document.addEventListener("click", function (e) {
+                if (!e.target.closest("#btn-reset-miui-v5")) return;
+                localStorage.removeItem(ACTIVE_KEY);
+                applyPack({ id: "miui-v5", name: "MIUI v5", version: "5.0.0", tokens: {} });
+                setMsg("Dikembalikan ke MIUI v5.");
+            });
+
+            function initActiveTheme() {
+                renderList();
+                try {
+                    var savedActive = localStorage.getItem(ACTIVE_KEY);
+                    if (savedActive) {
+                        applyPack(JSON.parse(savedActive));
+                    } else {
+                        syncThemeClasses({ id: "miui-v5" });
+                    }
+                } catch (e) {
+                    syncThemeClasses({ id: "miui-v5" });
+                }
+            }
+
+            if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", initActiveTheme);
+            } else {
+                initActiveTheme();
+            }
+        })();
+    </script>
+
+    <style id="warelogos-theme-targets-css">
+        body {
+            background-color: var(--theme-bg-surface, #f3f4f6);
+            color: var(--theme-text-primary, #111827);
+        }
+
+        html[data-theme-active="dark-slate-pro"] body,
+        body.theme-dark-slate-pro {
+            background: #0f172a !important;
+            color: #f8fafc !important;
+        }
+
+        html[data-theme-active="dark-slate-pro"] .miui-group-box,
+        html[data-theme-active="dark-slate-pro"] .miui-item,
+        body.theme-dark-slate-pro .miui-group-box,
+        body.theme-dark-slate-pro .miui-item {
+            background-color: #1e293b !important;
+            color: #f8fafc !important;
+            border-color: rgba(148, 163, 184, 0.2) !important;
+        }
+
+        html[data-theme-active="dark-slate-pro"] .miui-item-text,
+        body.theme-dark-slate-pro .miui-item-text {
+            color: #f8fafc !important;
+        }
+    </style>
 
     <style>
     @keyframes spin { 
