@@ -1406,6 +1406,551 @@ window.muatDataManajemenDatabaseTerpadu = muatDataManajemenDatabaseTerpadu;
 window.jalankanSinkronisasiPenuh = jalankanSinkronisasiPenuh;
 window.downloadDataFirebaseKeLokal = downloadDataFirebaseKeLokal;
 
+
+// =========================================================================
+// FITUR LOG AKTIVITAS & TRACKER WAKTU PENGGUNAAN (TOTAL & SESI)
+// =========================================================================
+const LOG_STORAGE_KEYS = {
+    TOTAL_MS: 'log_total_durasi_ms_v1',
+    TOTAL_SESI: 'log_total_jumlah_sesi_v1',
+    SESI_BUKA_TS: 'log_sesi_pertama_buka_ts_v1',
+    SESI_TERAKHIR_AKTIF_TS: 'log_sesi_terakhir_aktif_ts_v1',
+    SESI_TUTUP_TEKS: 'log_sesi_terakhir_tutup_teks_v1',
+    ITEMS: 'log_aktivitas_list_v1'
+};
+
+const DAFTAR_HOOK_LOG = [
+    { namaFn: 'bukaSetelan', judul: 'Menu Setelan', kategori: 'SETELAN', detail: 'Membuka halaman pengaturan aplikasi', subpageId: 'subpage-setelan' },
+    { namaFn: 'bukaModalDatabase', judul: 'Database & Sinkronisasi', kategori: 'SETELAN', detail: 'Membuka kontrol sinkronisasi lokal & cloud', subpageId: '' },
+    { namaFn: 'bukaModalPrinter', judul: 'Kontrol Printer', kategori: 'SETELAN', detail: 'Membuka antrean print jobs', subpageId: '' },
+    { namaFn: 'bukaModalAkunAdmin', judul: 'Pengaturan Akun Admin', kategori: 'SETELAN', detail: 'Membuka kredensial admin', subpageId: '' },
+    { namaFn: 'bukaSubPageBankData', judul: 'Bank Data / Master Data', kategori: 'SETELAN', detail: 'Membuka sub-page Bank Data / Master Data', subpageId: 'subpage-bank-data' },
+    { namaFn: 'bukaModalSpeedTest', judul: 'Tes Kecepatan Internet', kategori: 'MENU', detail: 'Membuka modal speed test', subpageId: '' },
+    { namaFn: 'bukaSubPageRecall', judul: 'Recall', kategori: 'MENU', detail: 'Membuka sub-page Recall', subpageId: 'subpageRecall' },
+    { namaFn: 'bukaSubPageCeklistMuat', judul: 'Ceklist Muat', kategori: 'MENU', detail: 'Membuka sub-page Ceklist Muat', subpageId: 'subpage-ceklist-muat' },
+    { namaFn: 'bukaModalBeritaAcara', judul: 'Berita Acara', kategori: 'MENU', detail: 'Membuka form Berita Acara Tinggalan', subpageId: '' },
+    { namaFn: 'bukaSubPageTandaTerima', judul: 'Tanda Terima', kategori: 'MENU', detail: 'Membuka sub-page Tanda Terima', subpageId: 'subpage-tanda-terima' },
+    { namaFn: 'bukaSubPageOngkir', judul: 'TT Ongkir', kategori: 'MENU', detail: 'Membuka sub-page TT Ongkir', subpageId: 'subpage-ongkir' },
+    { namaFn: 'bukaMenuSuratPalet', judul: 'Surat Palet', kategori: 'MENU', detail: 'Membuka form Peminjaman / Pengembalian Palet', subpageId: '' },
+    { namaFn: 'bukaModalRakKosong', judul: 'Rak Kosong', kategori: 'MENU', detail: 'Membuka modal cetak Rak Kosong', subpageId: '' },
+    { namaFn: 'bukaSubPageDoTrobel', judul: 'DO Trobel', kategori: 'MENU', detail: 'Membuka sub-page DO Trobel', subpageId: 'subpage-do-trobel' },
+    { namaFn: 'bukaSubPagePaketPajang', judul: 'Paket Pajang', kategori: 'MENU', detail: 'Membuka sub-page Paket Pajang', subpageId: 'subpage-paket' },
+    { namaFn: 'bukaModalSolar', judul: 'Solar Forklift', kategori: 'MENU', detail: 'Membuka form pengisian Solar Forklift', subpageId: '' },
+    { namaFn: 'bukaSubPageExport', judul: 'Barang Export', kategori: 'MENU', detail: 'Membuka sub-page Barang Export', subpageId: 'subpage-export' },
+    { namaFn: 'openKlaimModal', judul: 'Klaim', kategori: 'MENU', detail: 'Membuka form Klaim', subpageId: '' },
+    { namaFn: 'bukaSubPageRekapBlok', judul: 'Rekap Blok', kategori: 'MENU', detail: 'Membuka sub-page Rekap Blok', subpageId: 'subpage-rekap-blok' },
+    { namaFn: 'bukaSubPageStokWH', judul: 'Stok WH', kategori: 'MENU', detail: 'Membuka sub-page Stok WH', subpageId: 'subpage-stokwh' },
+    { namaFn: 'bukaSubPageMuatWH3', judul: 'Muat WH-3', kategori: 'MENU', detail: 'Membuka sub-page Muat WH-3', subpageId: 'subpage-muat-wh3' },
+    { namaFn: 'bukaSubPageMutasi', judul: 'Mutasi', kategori: 'MENU', detail: 'Membuka sub-page Mutasi', subpageId: 'subpage-mutasi' },
+    { namaFn: 'bukaViewLabelArsip', judul: 'Label Arsip', kategori: 'MENU', detail: 'Membuka sub-page Label Arsip', subpageId: 'subpage-label' },
+    { namaFn: 'bukaSubPageLangsir', judul: 'Langsir', kategori: 'MENU', detail: 'Membuka sub-page Langsir', subpageId: 'subpageLangsir' },
+    { namaFn: 'bukaSubPageRak', judul: 'Ceklist Rak', kategori: 'MENU', detail: 'Membuka sub-page Ceklist Rak', subpageId: 'subpageRak' },
+    { namaFn: 'bukaSubPageStomo', judul: 'Stok Opname', kategori: 'MENU', detail: 'Membuka sub-page Stok Opname', subpageId: 'subpage-stomo' },
+    { namaFn: 'bukaSubPageStoMoApp', judul: 'StoMo', kategori: 'MENU', detail: 'Membuka web StoMo', subpageId: 'subpage-stomo-app' },
+    { namaFn: 'bukaSubPageJadilo', judul: 'Jadwal Driver', kategori: 'MENU', detail: 'Membuka web Jadwal Driver', subpageId: 'subpage-jadilo' }
+];
+
+let __logLiveTicker = null;
+let __aktivitasSedangBerjalan = null;
+let __hookRetryTimer = null;
+
+function apakahElemenTerlihat(el) {
+    if (!el || !(el instanceof Element)) return false;
+    if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+    if (
+        el.classList.contains('hidden') ||
+        el.classList.contains('d-none') ||
+        el.classList.contains('hide') ||
+        el.classList.contains('translate-x-full')
+    ) {
+        return false;
+    }
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
+        return false;
+    }
+    return true;
+}
+
+function formatLabelDariSlug(slug) {
+    return String(slug || '')
+        .replace(/-container$/i, '')
+        .split(/[-_]+/)
+        .filter(Boolean)
+        .map(kata => kata.charAt(0).toUpperCase() + kata.slice(1))
+        .join(' ');
+}
+
+function ambilInfoSubpageAktif(overrideIdOrSlug = '') {
+    if (overrideIdOrSlug) {
+        const raw = String(overrideIdOrSlug).trim();
+        const isSudahSubpage = /^subpage/i.test(raw);
+        const idBersih = isSudahSubpage ? raw : `subpage-${raw}`;
+        const slug = idBersih.replace(/^subpage[-_]?/i, '').replace(/-container$/i, '').trim();
+        return {
+            id: idBersih,
+            slug: slug || 'unknown',
+            label: formatLabelDariSlug(slug) || 'Subpage'
+        };
+    }
+
+    const semuaSubpage = Array.from(document.querySelectorAll('[id^="subpage"]'))
+        .filter(el => el.id && !/-container$/i.test(el.id) && el.id !== 'subpage-log-aktivitas');
+
+    const terlihat = semuaSubpage.filter(apakahElemenTerlihat);
+    const target = terlihat.length ? terlihat[terlihat.length - 1] : null;
+
+    if (!target || !target.id) {
+        return { id: '', slug: 'utama', label: 'Halaman Utama' };
+    }
+
+    const slug = target.id.replace(/^subpage[-_]?/i, '').trim();
+    return {
+        id: target.id,
+        slug: slug || 'unknown',
+        label: formatLabelDariSlug(slug) || target.id
+    };
+}
+
+function formatTanggalJamLog(ts) {
+    if (!ts) return '-';
+    const d = new Date(Number(ts));
+    if (isNaN(d.getTime())) return '-';
+    return d.toLocaleString('id-ID', {
+        weekday: 'short',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+    }).replace(/\./g, ':');
+}
+
+function formatDurasiJamMenitDetik(ms) {
+    const totalDetik = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    const jam = Math.floor(totalDetik / 3600);
+    const menit = Math.floor((totalDetik % 3600) / 60);
+    const detik = totalDetik % 60;
+
+    const jStr = String(jam).padStart(2, '0');
+    const mStr = String(menit).padStart(2, '0');
+    const dStr = String(detik).padStart(2, '0');
+    return `${jStr}j ${mStr}m ${dStr}d`;
+}
+
+function formatDurasiSingkat(ms) {
+    const totalDetik = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    if (totalDetik < 60) return `${totalDetik} detik`;
+    const menit = Math.floor(totalDetik / 60);
+    const sisaDetik = totalDetik % 60;
+    if (menit < 60) return `${menit} menit ${sisaDetik} detik`;
+    const jam = Math.floor(menit / 60);
+    const sisaMenit = menit % 60;
+    return `${jam} jam ${sisaMenit} menit`;
+}
+
+function cocokDenganFilterPeriode(item, periode = 'ALL') {
+    if (!periode || periode === 'ALL') return true;
+
+    const ts = Number(item && item.mulaiTs);
+    if (!ts || isNaN(ts)) return false;
+
+    const sekarang = new Date();
+    const awalHariIni = new Date(sekarang.getFullYear(), sekarang.getMonth(), sekarang.getDate(), 0, 0, 0, 0).getTime();
+
+    if (periode === 'TODAY') {
+        return ts >= awalHariIni;
+    }
+
+    if (periode === 'WEEK') {
+        const selisihHariDariSenin = (sekarang.getDay() + 6) % 7;
+        const awalMingguIni = new Date(
+            sekarang.getFullYear(),
+            sekarang.getMonth(),
+            sekarang.getDate() - selisihHariDariSenin,
+            0, 0, 0, 0
+        ).getTime();
+        return ts >= awalMingguIni;
+    }
+
+    if (periode === 'MONTH') {
+        const awalBulanIni = new Date(sekarang.getFullYear(), sekarang.getMonth(), 1, 0, 0, 0, 0).getTime();
+        return ts >= awalBulanIni;
+    }
+
+    if (periode === 'YEAR') {
+        const awalTahunIni = new Date(sekarang.getFullYear(), 0, 1, 0, 0, 0, 0).getTime();
+        return ts >= awalTahunIni;
+    }
+
+    return true;
+}
+
+function ambilDaftarLogAktivitas() {
+    try {
+        const raw = localStorage.getItem(LOG_STORAGE_KEYS.ITEMS);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function simpanDaftarLogAktivitas(list) {
+    try {
+        const terbatas = (Array.isArray(list) ? list : []).slice(0, 250);
+        localStorage.setItem(LOG_STORAGE_KEYS.ITEMS, JSON.stringify(terbatas));
+        perbaruiRingkasanMenuLogAktivitas();
+    } catch (e) {
+        console.warn('Gagal menyimpan daftar log aktivitas:', e);
+    }
+}
+
+function tutupAktivitasBerjalanJikaAda(alasanTutup = 'Selesai / Pindah menu', waktuTs = Date.now()) {
+    if (!__aktivitasSedangBerjalan) return;
+
+    const durasiMs = Math.max(0, waktuTs - __aktivitasSedangBerjalan.mulaiTs);
+    const list = ambilDaftarLogAktivitas();
+    const target = list.find(item => item.id === __aktivitasSedangBerjalan.id);
+
+    if (target) {
+        target.selesaiTs = waktuTs;
+        target.selesaiTeks = formatTanggalJamLog(waktuTs);
+        target.durasiMs = durasiMs;
+        target.durasiTeks = formatDurasiSingkat(durasiMs);
+        target.status = 'Selesai';
+        target.catatan = alasanTutup;
+        simpanDaftarLogAktivitas(list);
+    }
+
+    __aktivitasSedangBerjalan = null;
+}
+
+window.catatLogAktivitas = function(judul = '', kategori = 'MENU', detail = '', subpageId = '') {
+    const infoSubpage = subpageId
+        ? ambilInfoSubpageAktif(subpageId)
+        : { id: '', slug: '', label: '' };
+    const judulFinal = String(judul || '').trim() || infoSubpage.label || 'Aktivitas';
+    const nowTs = Date.now();
+
+    tutupAktivitasBerjalanJikaAda(`Dialihkan ke ${judulFinal}`, nowTs);
+
+    const id = `LOG_${nowTs}_${Math.random().toString(36).slice(2, 7)}`;
+    const entry = {
+        id,
+        judul: judulFinal,
+        subpageId: infoSubpage.id,
+        subpageSlug: infoSubpage.slug,
+        kategori: String(kategori || 'MENU').toUpperCase(),
+        detail: String(detail || ''),
+        mulaiTs: nowTs,
+        mulaiTeks: formatTanggalJamLog(nowTs),
+        selesaiTs: null,
+        selesaiTeks: 'Sedang dibuka',
+        durasiMs: 0,
+        durasiTeks: 'Berjalan...',
+        status: 'Aktif',
+        catatan: detail || 'Sedang digunakan'
+    };
+
+    __aktivitasSedangBerjalan = { id, mulaiTs: nowTs };
+
+    const list = ambilDaftarLogAktivitas();
+    list.unshift(entry);
+    simpanDaftarLogAktivitas(list);
+
+    const subpageLog = document.getElementById('subpage-log-aktivitas');
+    if (apakahElemenTerlihat(subpageLog)) {
+        renderSubPageLogAktivitas();
+    }
+    return id;
+};
+
+function sinkronkanWaktuSesiDanTotal(tandaiSebagaiTutup = false) {
+    const nowTs = Date.now();
+    const bukaTs = Number(localStorage.getItem(LOG_STORAGE_KEYS.SESI_BUKA_TS) || nowTs);
+    const terakhirAktifTs = Number(localStorage.getItem(LOG_STORAGE_KEYS.SESI_TERAKHIR_AKTIF_TS) || bukaTs);
+    const totalLamaMs = Number(localStorage.getItem(LOG_STORAGE_KEYS.TOTAL_MS) || 0);
+
+    const selisihMs = Math.max(0, Math.min(nowTs - terakhirAktifTs, 5 * 60 * 1000));
+    const totalBaruMs = totalLamaMs + selisihMs;
+
+    localStorage.setItem(LOG_STORAGE_KEYS.TOTAL_MS, String(totalBaruMs));
+    localStorage.setItem(LOG_STORAGE_KEYS.SESI_TERAKHIR_AKTIF_TS, String(nowTs));
+
+    if (tandaiSebagaiTutup) {
+        const teksTutup = formatTanggalJamLog(nowTs);
+        localStorage.setItem(LOG_STORAGE_KEYS.SESI_TUTUP_TEKS, teksTutup);
+        tutupAktivitasBerjalanJikaAda('Aplikasi / tab ditutup atau keluar', nowTs);
+    }
+
+    return {
+        bukaTs,
+        nowTs,
+        totalBaruMs,
+        durasiSesiMs: Math.max(0, nowTs - bukaTs),
+        teksTutup: localStorage.getItem(LOG_STORAGE_KEYS.SESI_TUTUP_TEKS) || 'Belum ditutup (sesi aktif)'
+    };
+}
+
+function bungkusFungsiNavigasi(cfg) {
+    const fnAsli = window[cfg.namaFn];
+    if (typeof fnAsli !== 'function') return false;
+    if (fnAsli.__logWrapped) return true;
+
+    const wrappedFn = function(...args) {
+        const hasil = fnAsli.apply(this, args);
+        const infoAwal = cfg.subpageId
+            ? ambilInfoSubpageAktif(cfg.subpageId)
+            : ambilInfoSubpageAktif('');
+        const judulLog = cfg.judul || infoAwal.label;
+        const logId = window.catatLogAktivitas(judulLog, cfg.kategori, cfg.detail, infoAwal.id);
+
+        if (cfg.subpageId) {
+            setTimeout(() => {
+                const elTarget = document.getElementById(cfg.subpageId);
+                if (elTarget && apakahElemenTerlihat(elTarget)) {
+                    const list = ambilDaftarLogAktivitas();
+                    const targetLog = list.find(it => it.id === logId);
+                    if (targetLog && targetLog.subpageId !== cfg.subpageId) {
+                        targetLog.subpageId = cfg.subpageId;
+                        targetLog.subpageSlug = ambilInfoSubpageAktif(cfg.subpageId).slug;
+                        simpanDaftarLogAktivitas(list);
+                    }
+                }
+            }, 350);
+        }
+
+        return hasil;
+    };
+
+    wrappedFn.__logWrapped = true;
+    window[cfg.namaFn] = wrappedFn;
+    return true;
+}
+
+window.pasangHookDaftarNavigasi = function() {
+    let semuaSiap = true;
+    DAFTAR_HOOK_LOG.forEach((cfg) => {
+        const terpasang = bungkusFungsiNavigasi(cfg);
+        if (!terpasang) semuaSiap = false;
+    });
+    perbaruiRingkasanMenuLogAktivitas();
+    return semuaSiap;
+};
+
+function initTrackerWaktuDanLog() {
+    window.pasangHookDaftarNavigasi();
+
+    if (window.__logActivityTrackerInitialized) return;
+    window.__logActivityTrackerInitialized = true;
+
+    const nowTs = Date.now();
+    const jumlahSesiLama = Number(localStorage.getItem(LOG_STORAGE_KEYS.TOTAL_SESI) || 0);
+
+    localStorage.setItem(LOG_STORAGE_KEYS.TOTAL_SESI, String(jumlahSesiLama + 1));
+    localStorage.setItem(LOG_STORAGE_KEYS.SESI_BUKA_TS, String(nowTs));
+    localStorage.setItem(LOG_STORAGE_KEYS.SESI_TERAKHIR_AKTIF_TS, String(nowTs));
+    localStorage.setItem(LOG_STORAGE_KEYS.SESI_TUTUP_TEKS, 'Belum ditutup (sesi aktif)');
+
+    window.catatLogAktivitas('Aplikasi Dibuka', 'SESI', 'Pertama kali dibuka pada sesi aktif', '');
+
+    setInterval(() => {
+        if (document.visibilityState === 'visible') {
+            sinkronkanWaktuSesiDanTotal(false);
+            const subpageLog = document.getElementById('subpage-log-aktivitas');
+            if (apakahElemenTerlihat(subpageLog)) {
+                updatePanelWaktuLogAktivitas();
+            }
+        }
+    }, 1000);
+
+    window.addEventListener('pagehide', () => {
+        sinkronkanWaktuSesiDanTotal(true);
+    });
+
+    window.addEventListener('beforeunload', () => {
+        sinkronkanWaktuSesiDanTotal(true);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            sinkronkanWaktuSesiDanTotal(true);
+        } else if (document.visibilityState === 'visible') {
+            localStorage.setItem(LOG_STORAGE_KEYS.SESI_TERAKHIR_AKTIF_TS, String(Date.now()));
+            localStorage.setItem(LOG_STORAGE_KEYS.SESI_TUTUP_TEKS, 'Kembali aktif di layar');
+        }
+    });
+
+    window.addEventListener('load', () => {
+        window.pasangHookDaftarNavigasi();
+    });
+
+    let percobaan = 0;
+    __hookRetryTimer = setInterval(() => {
+        percobaan += 1;
+        const lengkap = window.pasangHookDaftarNavigasi();
+        if (lengkap || percobaan >= 12) {
+            clearInterval(__hookRetryTimer);
+            __hookRetryTimer = null;
+        }
+    }, 500);
+}
+
+function perbaruiRingkasanMenuLogAktivitas() {
+    const infoEl = document.getElementById('info-status-log-aktivitas');
+    const badgeEl = document.getElementById('badge-total-log-aktivitas');
+    const list = ambilDaftarLogAktivitas();
+    const totalMs = Number(localStorage.getItem(LOG_STORAGE_KEYS.TOTAL_MS) || 0);
+
+    if (badgeEl) {
+        badgeEl.textContent = `${list.length} log`;
+    }
+    if (infoEl) {
+        infoEl.textContent = `Total waktu: ${formatDurasiSingkat(totalMs)} • ${list.length} aktivitas`;
+    }
+}
+
+function updatePanelWaktuLogAktivitas() {
+    const statusInfo = sinkronkanWaktuSesiDanTotal(false);
+
+    const elTotal = document.getElementById('log-waktu-total');
+    const elTotalSesi = document.getElementById('log-badge-total-sesi');
+    const elDurasiSesi = document.getElementById('log-durasi-sesi');
+    const elWaktuBuka = document.getElementById('log-waktu-buka');
+    const elWaktuTutup = document.getElementById('log-waktu-tutup');
+
+    const totalSesi = Number(localStorage.getItem(LOG_STORAGE_KEYS.TOTAL_SESI) || 1);
+
+    if (elTotal) elTotal.textContent = formatDurasiJamMenitDetik(statusInfo.totalBaruMs);
+    if (elTotalSesi) elTotalSesi.textContent = `${totalSesi} Sesi`;
+    if (elDurasiSesi) elDurasiSesi.textContent = formatDurasiJamMenitDetik(statusInfo.durasiSesiMs);
+    if (elWaktuBuka) elWaktuBuka.textContent = formatTanggalJamLog(statusInfo.bukaTs);
+    if (elWaktuTutup) elWaktuTutup.textContent = statusInfo.teksTutup;
+}
+
+window.renderListLogAktivitas = function() {
+    const container = document.getElementById('list-log-aktivitas');
+    const countLabel = document.getElementById('log-jumlah-item');
+    const filterSelect = document.getElementById('filter-log-kategori');
+    const periodeSelect = document.getElementById('filter-log-periode');
+    if (!container) return;
+
+    const kategoriDipilih = filterSelect ? filterSelect.value : 'ALL';
+    const periodeDipilih = periodeSelect ? periodeSelect.value : 'ALL';
+    const semuaLog = ambilDaftarLogAktivitas();
+
+    const difilter = semuaLog.filter(item => {
+        const cocokKategori = kategoriDipilih === 'ALL' || item.kategori === kategoriDipilih;
+        const cocokPeriode = cocokDenganFilterPeriode(item, periodeDipilih);
+        return cocokKategori && cocokPeriode;
+    });
+
+    if (countLabel) {
+        countLabel.textContent = `${difilter.length} aktivitas`;
+    }
+
+    if (!difilter.length) {
+        container.innerHTML = `
+            <div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-400 italic">
+                Belum ada catatan log aktivitas untuk filter ini.
+            </div>
+        `;
+        return;
+    }
+
+    const nowTs = Date.now();
+    container.innerHTML = difilter.map((item) => {
+        const isAktif = __aktivitasSedangBerjalan && __aktivitasSedangBerjalan.id === item.id;
+        const durasiMs = isAktif ? Math.max(0, nowTs - item.mulaiTs) : (item.durasiMs || 0);
+        const durasiTeks = isAktif ? `${formatDurasiSingkat(durasiMs)} (sedang dibuka)` : (item.durasiTeks || formatDurasiSingkat(durasiMs));
+        const selesaiTeks = isAktif ? 'Masih dibuka' : (item.selesaiTeks || '-');
+
+        const badgeWarna = item.kategori === 'SESI'
+            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+            : item.kategori === 'SETELAN'
+                ? 'bg-blue-100 text-blue-800 border-blue-200'
+                : 'bg-orange-100 text-orange-800 border-orange-200';
+
+        return `
+            <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs flex flex-col gap-2 text-xs">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-black text-slate-800 text-sm">${item.judul}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeWarna}">${item.kategori}</span>
+                            ${item.subpageId ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">#${item.subpageId}</span>` : ''}
+                        </div>
+                        ${item.detail ? `<p class="text-[11px] text-slate-500 mt-0.5">${item.detail}</p>` : ''}
+                    </div>
+                    <span class="font-mono font-bold text-[11px] px-2 py-1 rounded-lg bg-slate-100 text-slate-700 shrink-0">
+                        ${durasiTeks}
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 border-t border-slate-100 text-[11px] text-slate-600 font-mono">
+                    <div><b>Mulai:</b> ${item.mulaiTeks}</div>
+                    <div><b>Selesai / Pindah:</b> ${selesaiTeks}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+};
+
+window.renderSubPageLogAktivitas = function() {
+    updatePanelWaktuLogAktivitas();
+    window.renderListLogAktivitas();
+};
+
+window.bukaSubPageLogAktivitas = function() {
+    const subpage = document.getElementById('subpage-log-aktivitas');
+    if (subpage) {
+        subpage.classList.remove('hidden');
+        window.catatLogAktivitas('', 'SETELAN', 'Melihat riwayat penggunaan dan log aktivitas', 'subpage-log-aktivitas');
+        window.renderSubPageLogAktivitas();
+
+        if (__logLiveTicker) clearInterval(__logLiveTicker);
+        __logLiveTicker = setInterval(() => {
+            if (apakahElemenTerlihat(subpage)) {
+                window.renderSubPageLogAktivitas();
+            }
+        }, 1000);
+    }
+};
+
+window.tutupSubPageLogAktivitas = function() {
+    const subpage = document.getElementById('subpage-log-aktivitas');
+    if (subpage) {
+        subpage.classList.add('hidden');
+    }
+    if (__logLiveTicker) {
+        clearInterval(__logLiveTicker);
+        __logLiveTicker = null;
+    }
+    window.catatLogAktivitas('Menu Setelan', 'SETELAN', 'Kembali ke menu Setelan');
+};
+
+window.bersihkanLogAktivitas = function() {
+    const jalankanHapus = () => {
+        simpanDaftarLogAktivitas([]);
+        window.catatLogAktivitas('Log Aktivitas Direset', 'SETELAN', 'Daftar riwayat aktivitas dibersihkan');
+        window.renderSubPageLogAktivitas();
+    };
+
+    if (typeof window.miuiConfirm === 'function') {
+        window.miuiConfirm('Hapus semua daftar riwayat log aktivitas? (Waktu total & sesi tetap tersimpan)', jalankanHapus);
+    } else if (confirm('Hapus semua daftar riwayat log aktivitas?')) {
+        jalankanHapus();
+    }
+};
+
+document.addEventListener('DOMContentLoaded', initTrackerWaktuDanLog);
+if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    initTrackerWaktuDanLog();
+}
+
 // =========================================================================
 // 5. FUNCTION LOGIC FOR MODAL RAK KOSONG PRINT SYSTEM (LOKAL & CLOUD)
 // =========================================================================
