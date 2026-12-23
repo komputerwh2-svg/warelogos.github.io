@@ -1637,6 +1637,293 @@ window.downloadDataFirebaseKeLokal = downloadDataFirebaseKeLokal;
 
 
 // =========================================================================
+// CUSTOM WALLPAPER PER PERANGKAT (LOCALSTORAGE)
+// =========================================================================
+const WALLPAPER_STORAGE_KEY = 'warelogos_custom_wallpaper_v1';
+const WALLPAPER_META_KEY = 'warelogos_custom_wallpaper_meta_v1';
+const WALLPAPER_DIM_KEY = 'warelogos_custom_wallpaper_dim_v1';
+
+const LEVEL_REDUP_MAP = {
+    light: 'rgba(10, 15, 25, 0.18)',
+    medium: 'rgba(10, 15, 25, 0.35)',
+    strong: 'rgba(10, 15, 25, 0.52)'
+};
+
+let draftWallpaperDataUrl = null;
+let draftWallpaperMeta = null;
+let draftWallpaperDim = 'medium';
+
+function ambilLevelRedupTersimpan() {
+    const tersimpan = localStorage.getItem(WALLPAPER_DIM_KEY);
+    return LEVEL_REDUP_MAP[tersimpan] ? tersimpan : 'medium';
+}
+
+function terapkanWallpaperKeBody(dataUrl, dimLevel = 'medium') {
+    if (!document.body) return;
+
+    const levelValid = LEVEL_REDUP_MAP[dimLevel] ? dimLevel : 'medium';
+    const rgbaOverlay = LEVEL_REDUP_MAP[levelValid];
+    document.body.style.setProperty('--wallpaper-dim-overlay', rgbaOverlay);
+
+    if (dataUrl) {
+        document.body.classList.add('custom-wallpaper-active');
+        document.body.style.backgroundImage = `url("${dataUrl}")`;
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundPosition = 'center center';
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundColor = '#0b0f19';
+    } else {
+        // Kembalikan ke tampilan default CSS di style.css
+        document.body.classList.remove('custom-wallpaper-active');
+        document.body.style.removeProperty('--wallpaper-dim-overlay');
+        document.body.style.backgroundImage = '';
+        document.body.style.backgroundSize = '';
+        document.body.style.backgroundPosition = '';
+        document.body.style.backgroundRepeat = '';
+        document.body.style.backgroundColor = '';
+    }
+}
+
+function perbaruiLabelStatusWallpaper() {
+    const infoEl = document.getElementById('info-status-wallpaper');
+    const badgeEl = document.getElementById('label-badge-wallpaper');
+    const tersimpan = localStorage.getItem(WALLPAPER_STORAGE_KEY);
+    const dimAktif = ambilLevelRedupTersimpan();
+    let meta = null;
+
+    try {
+        meta = JSON.parse(localStorage.getItem(WALLPAPER_META_KEY) || 'null');
+    } catch (e) {
+        meta = null;
+    }
+
+    if (tersimpan) {
+        const namaFile = meta && meta.nama ? meta.nama : 'Gambar Kustom';
+        if (infoEl) infoEl.textContent = `Aktif di perangkat ini (${namaFile} • Redup: ${dimAktif})`;
+        if (badgeEl) {
+            badgeEl.textContent = 'Custom';
+            badgeEl.className = 'text-[10px] font-bold text-emerald-600';
+        }
+    } else {
+        if (infoEl) infoEl.textContent = 'Default Bawaan';
+        if (badgeEl) {
+            badgeEl.textContent = 'Default';
+            badgeEl.className = 'text-[10px] font-bold text-slate-500';
+        }
+    }
+}
+
+function sinkronkanTombolRedupUI(level) {
+    const btns = document.querySelectorAll('#wallpaper-dim-group .dim-btn');
+    btns.forEach((btn) => {
+        const aktif = btn.getAttribute('data-dim') === level;
+        btn.className = aktif
+            ? 'dim-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border border-orange-500 bg-orange-500 text-white'
+            : 'dim-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700';
+    });
+}
+
+window.pilihLevelRedupWallpaper = function(level) {
+    draftWallpaperDim = LEVEL_REDUP_MAP[level] ? level : 'medium';
+    sinkronkanTombolRedupUI(draftWallpaperDim);
+
+    const box = document.getElementById('preview-wallpaper-box');
+    if (box) {
+        box.style.boxShadow = `inset 0 0 0 9999px ${LEVEL_REDUP_MAP[draftWallpaperDim]}`;
+    }
+};
+
+function perbaruiPreviewModalWallpaper(dataUrl, keterangan = '', dimLevel = 'medium') {
+    const box = document.getElementById('preview-wallpaper-box');
+    const placeholder = document.getElementById('preview-wallpaper-placeholder');
+    const infoUkuran = document.getElementById('info-ukuran-wallpaper');
+    const rgbaOverlay = LEVEL_REDUP_MAP[dimLevel] || LEVEL_REDUP_MAP.medium;
+
+    if (box) {
+        if (dataUrl) {
+            box.style.backgroundImage = `url("${dataUrl}")`;
+            box.style.backgroundSize = 'cover';
+            box.style.backgroundPosition = 'center center';
+            box.style.backgroundRepeat = 'no-repeat';
+            box.style.boxShadow = `inset 0 0 0 9999px ${rgbaOverlay}`;
+        } else {
+            box.style.backgroundImage = 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 25%, #feebd3 50%, #cbe3fc 75%, #a1c4fd 100%)';
+            box.style.backgroundSize = 'cover';
+            box.style.backgroundPosition = 'center center';
+            box.style.boxShadow = 'none';
+        }
+    }
+
+    if (placeholder) {
+        placeholder.textContent = dataUrl ? 'Preview Wallpaper Terpilih' : 'Preview Wallpaper Default';
+    }
+
+    if (infoUkuran && keterangan) {
+        infoUkuran.textContent = keterangan;
+    }
+}
+
+function kompresGambarWallpaper(file, maxLebar = 1280, maxTinggi = 1280, kualitas = 0.82) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Format gambar tidak didukung.'));
+            img.onload = () => {
+                let lebar = img.width;
+                let tinggi = img.height;
+
+                if (lebar > maxLebar || tinggi > maxTinggi) {
+                    const rasio = Math.min(maxLebar / lebar, maxTinggi / tinggi);
+                    lebar = Math.round(lebar * rasio);
+                    tinggi = Math.round(tinggi * rasio);
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = lebar;
+                canvas.height = tinggi;
+
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, lebar, tinggi);
+
+                const hasilDataUrl = canvas.toDataURL('image/jpeg', kualitas);
+                const estimasiKb = Math.round((hasilDataUrl.length * 3) / 4 / 1024);
+                resolve({
+                    dataUrl: hasilDataUrl,
+                    info: `${lebar}x${tinggi}px • ~${estimasiKb} KB di penyimpanan perangkat`
+                });
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+window.bukaModalWallpaper = function() {
+    const modal = document.getElementById('modal-custom-wallpaper');
+    const inputFile = document.getElementById('input-file-wallpaper');
+    if (inputFile) inputFile.value = '';
+
+    const tersimpan = localStorage.getItem(WALLPAPER_STORAGE_KEY);
+    draftWallpaperDataUrl = tersimpan || null;
+    draftWallpaperMeta = null;
+    draftWallpaperDim = ambilLevelRedupTersimpan();
+
+    sinkronkanTombolRedupUI(draftWallpaperDim);
+    perbaruiPreviewModalWallpaper(
+        draftWallpaperDataUrl,
+        draftWallpaperDataUrl
+            ? 'Menampilkan wallpaper kustom yang aktif di perangkat ini.'
+            : 'Saat ini menggunakan wallpaper default bawaan.',
+        draftWallpaperDim
+    );
+
+    if (modal) modal.classList.remove('hidden');
+};
+
+window.tutupModalWallpaper = function() {
+    const modal = document.getElementById('modal-custom-wallpaper');
+    if (modal) modal.classList.add('hidden');
+    draftWallpaperDataUrl = null;
+    draftWallpaperMeta = null;
+};
+
+window.handlePilihFileWallpaper = async function(event) {
+    const file = event && event.target && event.target.files ? event.target.files[0] : null;
+    if (!file) return;
+
+    try {
+        const hasil = await kompresGambarWallpaper(file);
+        draftWallpaperDataUrl = hasil.dataUrl;
+        draftWallpaperMeta = {
+            nama: file.name,
+            updatedAt: new Date().toISOString()
+        };
+        perbaruiPreviewModalWallpaper(
+            draftWallpaperDataUrl,
+            `${file.name} (${hasil.info})`,
+            draftWallpaperDim
+        );
+    } catch (err) {
+        console.error(err);
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert(err.message || 'Gagal memproses gambar wallpaper.');
+        } else {
+            alert(err.message || 'Gagal memproses gambar wallpaper.');
+        }
+    }
+};
+
+window.simpanWallpaperPerangkat = function() {
+    try {
+        if (draftWallpaperDataUrl) {
+            localStorage.setItem(WALLPAPER_STORAGE_KEY, draftWallpaperDataUrl);
+            localStorage.setItem(WALLPAPER_META_KEY, JSON.stringify(draftWallpaperMeta || {
+                nama: 'Gambar Kustom',
+                updatedAt: new Date().toISOString()
+            }));
+            localStorage.setItem(WALLPAPER_DIM_KEY, draftWallpaperDim);
+            terapkanWallpaperKeBody(draftWallpaperDataUrl, draftWallpaperDim);
+        } else {
+            localStorage.removeItem(WALLPAPER_STORAGE_KEY);
+            localStorage.removeItem(WALLPAPER_META_KEY);
+            localStorage.removeItem(WALLPAPER_DIM_KEY);
+            terapkanWallpaperKeBody(null, 'medium');
+        }
+
+        perbaruiLabelStatusWallpaper();
+        window.tutupModalWallpaper();
+
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert('Wallpaper perangkat berhasil diperbarui!');
+        }
+    } catch (err) {
+        console.error('Gagal menyimpan wallpaper ke localStorage:', err);
+        if (typeof window.miuiAlert === 'function') {
+            window.miuiAlert('Penyimpanan lokal penuh atau gagal menyimpan wallpaper.');
+        } else {
+            alert('Penyimpanan lokal penuh atau gagal menyimpan wallpaper.');
+        }
+    }
+};
+
+window.resetWallpaperDefault = function() {
+    draftWallpaperDataUrl = null;
+    draftWallpaperMeta = null;
+    draftWallpaperDim = 'medium';
+    sinkronkanTombolRedupUI(draftWallpaperDim);
+    perbaruiPreviewModalWallpaper(
+        null,
+        'Siap dikembalikan ke wallpaper default bawaan saat klik Terapkan.',
+        draftWallpaperDim
+    );
+};
+
+function initWallpaperPerangkat() {
+    const tersimpan = localStorage.getItem(WALLPAPER_STORAGE_KEY);
+    const dimAktif = ambilLevelRedupTersimpan();
+    if (tersimpan) {
+        terapkanWallpaperKeBody(tersimpan, dimAktif);
+    }
+    perbaruiLabelStatusWallpaper();
+}
+
+document.addEventListener('DOMContentLoaded', initWallpaperPerangkat);
+if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    initWallpaperPerangkat();
+}
+
+document.addEventListener("click", function (event) {
+    var trigger = event.target.closest("#miui-item-tema");
+    if (!trigger) return;
+    var panel = document.getElementById("miui-theme-panel");
+    if (!panel) return;
+    panel.classList.toggle("is-hidden");
+});
+
+
+// =========================================================================
 // FITUR LOG AKTIVITAS & TRACKER WAKTU PENGGUNAAN (TOTAL & SESI)
 // =========================================================================
 const LOG_STORAGE_KEYS = {
