@@ -81,7 +81,7 @@
                 "B": LORONG_AB
             },
             transitRange: { level: "A", from: 13, to: 24, label: "AREA TRANSIT BARANG MASUK WH" },
-            netralRange: { level: "A", from: 7, to: 10 }
+            netralRange: { level: "A", from: 1, to: 10 }
         },
         {
             rak: 9,
@@ -333,7 +333,7 @@
                     } else if (isFilled) {
                         cls += "bg-[#B8F230] text-black border-[#B8F230] hover:bg-[#a6e022]";
                     } else {
-                        cls += "bg-[#1B1D20] text-gray-400 border-white/10 hover:border-white/30";
+                        cls += "bg-white text-black border-gray-300 hover:bg-gray-100";
                     }
 
                     if (selectedSlotKey === key) {
