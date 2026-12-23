@@ -354,7 +354,9 @@ const LOG_UPDATE_BAWAAN = [
         poin: [
             'Menambahkan pencatatan log aktivitas otomatis per navigasi sub-page & menu (termasuk sub-page asinkron dan translate-x-full).',
             'Menambahkan tracker total waktu penggunaan, jumlah sesi, dan durasi sesi berjalan.',
-            'Menambahkan filter periode waktu (Semua Waktu, Hari Ini, Minggu Ini, Bulan Ini, Tahun Ini) berdampingan dengan filter kategori.'
+            'Menambahkan filter periode waktu (Semua Waktu, Hari Ini, Minggu Ini, Bulan Ini, Tahun Ini) berdampingan dengan filter kategori.',
+            'Menambahkan indikator jumlah log yang ditampilkan dan total log keseluruhan.',
+            'Menambahkan fitur ganti tema dan wallpaper.'
         ]
     },
     {
