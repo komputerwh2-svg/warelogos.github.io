@@ -560,6 +560,119 @@ input[type=number] {
     }
 }
 
+
+
+#map-print-empty-area {
+    display: none;
+}
+
+@media print {
+    #print-area-rak-kosong {
+        display: none !important;
+    }
+
+    body > *:not(#map-print-empty-area) {
+        display: none !important;
+    }
+
+    #map-print-empty-area {
+        display: block !important;
+        position: static !important;
+        width: 215mm !important;
+        min-height: 330mm !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 auto !important;
+        padding: 4mm 6mm !important;
+        box-sizing: border-box !important;
+    }
+
+    #map-print-empty-area .print-block-container {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 0 8mm 0 !important;
+        page-break-inside: avoid !important;
+    }
+
+    #map-print-empty-area .print-block-container:last-child {
+        margin-bottom: 0 !important;
+    }
+
+    #map-print-empty-area .print-form-main-title {
+        margin: 0 0 6px 0 !important;
+    }
+
+    @page {
+        size: 215mm 330mm;
+        margin: 0 !important;
+    }
+}
+
+
+#map-cetak-preview-body .print-block-container {
+    width: 100%;
+    height: auto;
+    margin: 0;
+}
+
+#map-cetak-preview-body .print-form-main-title {
+    display: block;
+    font-family: 'Comic Sans MS', 'Segoe UI', cursive, sans-serif;
+    font-size: 14pt;
+    font-weight: bold;
+    text-align: center;
+    color: #000000;
+    margin: 0 0 10px 0;
+    letter-spacing: 1px;
+}
+
+#map-cetak-preview-body .print-table-pure-excel {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
+    border: 2px solid #000000;
+    table-layout: fixed;
+    margin: 0 auto;
+    background: #ffffff;
+}
+
+#map-cetak-preview-body .print-table-pure-excel tr {
+    display: table-row;
+}
+
+#map-cetak-preview-body .print-table-pure-excel th,
+#map-cetak-preview-body .print-table-pure-excel td {
+    display: table-cell;
+    border: 1px solid #000000;
+    box-sizing: border-box;
+    color: #000000;
+    vertical-align: middle;
+    text-align: center;
+}
+
+#map-cetak-preview-body .print-table-pure-excel th {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9.5pt;
+    font-weight: bold;
+    background-color: #e5e7eb;
+    padding: 4px 2px;
+}
+
+#map-cetak-preview-body .print-table-pure-excel td {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9.5pt;
+    height: 24px;
+    padding: 2px;
+    white-space: nowrap;
+}
+
+#map-cetak-preview-body .print-table-pure-excel td:first-child {
+    font-family: 'Comic Sans MS', cursive, sans-serif;
+    font-weight: bold;
+    background-color: #f3f4f6;
+}
+
 /* C. KONDISI UMUM (Berlaku di Semua Kondisi) */
 
 @media print {
