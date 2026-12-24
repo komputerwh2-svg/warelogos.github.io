@@ -55,74 +55,122 @@
         </div>
 
         <div class="max-w-7xl mx-auto space-y-4">
-            <!-- Ringkasan Statistik Rak WH-2 -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div class="bg-[#1B1D20] border border-[#2A2D32] rounded-2xl p-3.5">
-                    <p class="text-[11px] text-gray-400">Slot Rak Terisi</p>
-                    <p id="map-stat-filled" class="text-xl sm:text-2xl font-bold text-[#B8F230] mt-0.5">0</p>
-                </div>
-                <div class="bg-[#1B1D20] border border-[#2A2D32] rounded-2xl p-3.5">
-                    <p class="text-[11px] text-gray-400">Slot Rak Kosong</p>
-                    <p id="map-stat-empty" class="text-xl sm:text-2xl font-bold text-white mt-0.5">0</p>
-                </div>
-                <div class="bg-[#1B1D20] border border-[#2A2D32] rounded-2xl p-3.5">
-                    <p class="text-[11px] text-gray-400">Total Stok WMS</p>
-                    <p id="map-stat-stok" class="text-xl sm:text-2xl font-bold text-white mt-0.5">0</p>
-                </div>
-                <div class="bg-[#1B1D20] border border-[#2A2D32] rounded-2xl p-3.5">
-                    <p class="text-[11px] text-gray-400">Okupansi WH-2</p>
-                    <p id="map-stat-occ" class="text-xl sm:text-2xl font-bold text-[#B8F230] mt-0.5">0%</p>
+            <!-- Bagian Atas Menetap (Sticky) Sampai Baris Legenda -->
+            <div class="sticky -top-3 sm:-top-5 z-30 isolate w-full bg-[#121315] -mx-3 sm:-mx-5 px-3 sm:px-5 pt-3 sm:pt-5 pb-2 space-y-2.5">
+                <div class="max-w-7xl mx-auto space-y-2.5">
+                    <!-- Ringkasan Statistik Rak WH-2 -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div class="bg-[#1B1D20] border border-[#2A2D32] rounded-2xl p-3.5">
+                            <p class="text-[11px] text-gray-400">Slot Rak Terisi</p>
+                            <p id="map-stat-filled" class="text-xl sm:text-2xl font-bold text-[#B8F230] mt-0.5">0</p>
+                        </div>
+                        <div class="bg-[#1B1D20] border border-[#2A2D32] rounded-2xl p-3.5">
+                            <p class="text-[11px] text-gray-400">Slot Rak Kosong</p>
+                            <p id="map-stat-empty" class="text-xl sm:text-2xl font-bold text-white mt-0.5">0</p>
+                        </div>
+                        <div class="bg-[#1B1D20] border border-[#2A2D32] rounded-2xl p-3.5">
+                            <p class="text-[11px] text-gray-400">Total Stok WMS</p>
+                            <p id="map-stat-stok" class="text-xl sm:text-2xl font-bold text-white mt-0.5">0</p>
+                        </div>
+                        <div class="bg-[#1B1D20] border border-[#2A2D32] rounded-2xl p-3.5">
+                            <p class="text-[11px] text-gray-400">Okupansi WH-2</p>
+                            <p id="map-stat-occ" class="text-xl sm:text-2xl font-bold text-[#B8F230] mt-0.5">0%</p>
+                        </div>
+                    </div>
+
+                    <!-- Bar Pencarian & Filter -->
+                    <div class="bg-[#18191C] border border-[#2A2D32] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="map-filter-rak" onchange="renderMappingRakWH2()"
+                                class="bg-[#121315] text-gray-200 text-xs rounded-full px-3.5 py-2 border border-[#2A2D32] focus:outline-none focus:border-[#B8F230]">
+                                <option value="ALL">Semua Rak (15 - 4)</option>
+                            </select>
+
+                            <select id="map-filter-status" onchange="renderMappingRakWH2()"
+                                class="bg-[#121315] text-gray-200 text-xs rounded-full px-3.5 py-2 border border-[#2A2D32] focus:outline-none focus:border-[#B8F230]">
+                                <option value="all">Semua Status</option>
+                                <option value="filled">Terisi WMS</option>
+                                <option value="empty">Kosong</option>
+                            </select>
+
+                            <button type="button" onclick="resetFilterMappingRak()"
+                                class="px-3.5 py-2 rounded-full bg-[#121315] hover:bg-[#23262A] text-xs font-medium text-gray-300 border border-[#2A2D32] transition cursor-pointer">
+                                Reset
+                            </button>
+
+                            <button type="button" onclick="window.openModalCetakRakKosong()" class="px-3 py-1.5 rounded-lg bg-[#B8F230] hover:bg-[#A6DF24] border border-[#C9FA52] text-[#0D1008] font-semibold text-xs transition inline-flex items-center gap-1.5">
+                                <span>Cetak Rak Kosong</span>
+                            </button>
+                        </div>
+
+                        <div class="relative flex-1 min-w-[210px] max-w-sm">
+                            <input id="map-search-input" type="text" oninput="renderMappingRakWH2()"
+                                placeholder="Cari KODE barang atau rak (mis. 7 B 05)..."
+                                class="w-full bg-[#121315] text-white placeholder-gray-500 text-xs rounded-full pl-4 pr-8 py-2 border border-[#2A2D32] focus:outline-none focus:border-[#B8F230]">
+                            <i class="fa-solid fa-magnifying-glass text-xs text-gray-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+                        </div>
+                    </div>
+
+                    <!-- Legenda & Info Sumber (Batas bawah area sticky) -->
+                    <div class="bg-[#121315] border-b border-[#2A2D32]/70 pb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400 px-1">
+                        <div class="flex flex-wrap items-center gap-3.5">
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-3 h-3 rounded bg-[#B8F230] inline-block"></span> Terisi Barang
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-3 h-3 rounded bg-white border border-gray-300 inline-block"></span> Kosong
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-3 h-3 rounded bg-orange-500 border border-orange-300 inline-block"></span> Indent Penyiapan Utuhan
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-3 h-3 rounded bg-rose-500/80 inline-block"></span> Talang Air
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-3 h-3 rounded bg-yellow-400/90 inline-block"></span> Transit
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-3 h-3 rounded bg-purple-500/75 inline-block"></span> Netral
+                            </span>
+                        </div>
+                        <span id="map-source-summary" class="font-mono text-gray-400">0 item WMS</span>
+                    </div>
                 </div>
             </div>
 
-            <!-- Bar Pencarian & Filter -->
-            <div class="bg-[#18191C] border border-[#2A2D32] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5">
-                <div class="flex flex-wrap items-center gap-2">
-                    <select id="map-filter-rak" onchange="renderMappingRakWH2()"
-                        class="bg-[#121315] text-gray-200 text-xs rounded-full px-3.5 py-2 border border-[#2A2D32] focus:outline-none focus:border-[#B8F230]">
-                        <option value="ALL">Semua Rak (15 - 4)</option>
-                    </select>
+            <!-- Area Bawah 2 Kolom: Denah Rak & Panel Detail -->
+            <div class="flex flex-col lg:flex-row items-start gap-2 w-full">
+                <!-- Panel Kiri: Denah Rak WH-2 -->
+                <div id="map-rak-grid" class="flex-1 min-w-0 w-full overflow-x-auto space-y-2"></div>
 
-                    <select id="map-filter-status" onchange="renderMappingRakWH2()"
-                        class="bg-[#121315] text-gray-200 text-xs rounded-full px-3.5 py-2 border border-[#2A2D32] focus:outline-none focus:border-[#B8F230]">
-                        <option value="all">Semua Status</option>
-                        <option value="filled">Terisi WMS</option>
-                        <option value="empty">Kosong</option>
-                    </select>
+                <!-- Panel Kanan: Detail Rak / Slot (Sempit & 1 kolom menurun) -->
+                <aside id="map-detail-panel" class="w-full lg:w-44 shrink-0 bg-[#121315] border border-[#2A2D32] rounded-2xl p-2 lg:sticky lg:top-56">
+                    <div class="border-b border-white/10 pb-1.5 mb-2">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[8px] font-bold uppercase tracking-wider text-gray-400">Detail Rak</span>
+                            <span id="map-detail-badge" class="px-1.5 py-0.5 rounded text-[8px] font-bold bg-white/10 text-gray-300 shrink-0">-</span>
+                        </div>
+                        <div id="map-detail-title" class="text-[11px] font-bold text-white truncate mt-0.5">Belum ada slot</div>
+                    </div>
 
-                    <button type="button" onclick="resetFilterMappingRak()"
-                        class="px-3.5 py-2 rounded-full bg-[#121315] hover:bg-[#23262A] text-xs font-medium text-gray-300 border border-[#2A2D32] transition cursor-pointer">
-                        Reset
-                    </button>
-                </div>
+                    <!-- 1 kolom menurun -->
+                    <div id="map-detail-meta" class="grid grid-cols-1 gap-1.5 text-[10px] mb-2">
+                        <div class="bg-[#1B1D20] border border-white/10 rounded-lg px-2 py-1">
+                            <div class="text-gray-400 text-[8px]">Lokasi</div>
+                            <div id="map-detail-loc" class="font-mono font-bold text-white text-[10px] truncate">-</div>
+                        </div>
+                        <div class="bg-[#1B1D20] border border-white/10 rounded-lg px-2 py-1">
+                            <div class="text-gray-400 text-[8px]">Total Qty Slot</div>
+                            <div id="map-detail-qty" class="font-mono font-bold text-[#B8F230] text-[10px]">0</div>
+                        </div>
+                    </div>
 
-                <div class="relative flex-1 min-w-[210px] max-w-sm">
-                    <input id="map-search-input" type="text" oninput="renderMappingRakWH2()"
-                        placeholder="Cari KODE barang atau rak (mis. 7 B 05)..."
-                        class="w-full bg-[#121315] text-white placeholder-gray-500 text-xs rounded-full pl-4 pr-8 py-2 border border-[#2A2D32] focus:outline-none focus:border-[#B8F230]">
-                    <i class="fa-solid fa-magnifying-glass text-xs text-gray-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
-                </div>
-            </div>
-
-            <!-- Legenda & Info Sumber -->
-            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400 px-1">
-                <div class="flex flex-wrap items-center gap-3.5">
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded bg-[#B8F230] inline-block"></span> Terisi (WMS Report)
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded bg-[#1B1D20] border border-white/15 inline-block"></span> Kosong
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded bg-amber-500/80 inline-block"></span> Talang Air
-                    </span>
-                </div>
-                <span id="map-source-summary" class="font-mono text-gray-400">0 item WMS</span>
-            </div>
-
-            <!-- Grid Rak Full Lebar -->
-            <div id="map-rak-grid" class="w-full bg-[#18191C] border border-[#2A2D32] rounded-[24px] p-4 space-y-2.5 overflow-x-auto">
-                <!-- Dirender oleh mapping.js -->
+                    <div id="map-detail-body" class="space-y-1.5 text-[10px] text-gray-300 max-h-[65vh] overflow-y-auto">
+                        <div class="text-gray-400 text-[9px] bg-[#1B1D20] border border-white/10 rounded-lg p-2 leading-snug">
+                            Klik kotak slot di kiri untuk melihat rincian barang, stok, dan expdate.
+                        </div>
+                    </div>
+                </aside>
             </div>
         </div>
     </div>
@@ -130,5 +178,92 @@
     <!-- Toast Notifikasi Sub-Page -->
     <div id="mapping-toast"
         class="fixed bottom-5 right-5 z-[70] hidden px-4 py-2.5 rounded-xl bg-[#18191C] border border-[#B8F230] text-xs font-bold text-white shadow-2xl">
+    </div>
+
+    <!-- Modal Cetak Rak Kosong WH-2 -->
+    <div id="modal-cetak-rak-kosong" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
+        <div class="bg-[#141619] border border-[#2A2D32] rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <!-- Header Modal -->
+            <div class="px-5 py-3.5 border-b border-[#2A2D32] flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-bold text-white">Cetak Daftar Rak Kosong WH-2</h3>
+                    <p class="text-[11px] text-gray-400">Pilih level rak yang ingin diambil dan periksa preview tabel sebelum cetak</p>
+                </div>
+                <button type="button" onclick="window.closeModalCetakRakKosong()" class="text-white hover:text-red-400 font-bold text-lg leading-none px-1">✕</button>
+            </div>
+
+            <!-- Opsional Filter -->
+            <div class="px-5 py-3 bg-[#101215] border-b border-[#2A2D32] flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="text-gray-400 font-medium">Level:</span>
+                    <label class="inline-flex items-center gap-1.5 text-gray-200 cursor-pointer">
+                        <input type="checkbox" class="map-modal-level accent-orange-500 rounded" value="A" checked onchange="window.updatePreviewCetakRakKosong()"> A
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 text-gray-200 cursor-pointer">
+                        <input type="checkbox" class="map-modal-level accent-orange-500 rounded" value="B" checked onchange="window.updatePreviewCetakRakKosong()"> B
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 text-gray-200 cursor-pointer">
+                        <input type="checkbox" class="map-modal-level accent-orange-500 rounded" value="C" checked onchange="window.updatePreviewCetakRakKosong()"> C
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 text-gray-200 cursor-pointer">
+                        <input type="checkbox" class="map-modal-level accent-orange-500 rounded" value="D" onchange="window.updatePreviewCetakRakKosong()"> D
+                    </label>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 text-gray-300">
+                    <span class="text-gray-400 font-medium">Range Rak:</span>
+                    <select id="map-modal-rak-dari" onchange="window.updatePreviewCetakRakKosong()" class="bg-[#181B20] border border-[#2F343D] rounded-lg px-2 py-1 text-xs text-gray-100 focus:outline-none focus:border-orange-500">
+                        <option value="4" selected>Rak 4</option>
+                        <option value="5">Rak 5</option>
+                        <option value="6">Rak 6</option>
+                        <option value="7">Rak 7</option>
+                        <option value="8">Rak 8</option>
+                        <option value="9">Rak 9</option>
+                        <option value="10">Rak 10</option>
+                        <option value="11">Rak 11</option>
+                        <option value="12">Rak 12</option>
+                        <option value="13">Rak 13</option>
+                        <option value="14">Rak 14</option>
+                        <option value="15">Rak 15</option>
+                    </select>
+                    <span class="text-gray-500">s/d</span>
+                    <select id="map-modal-rak-ke" onchange="window.updatePreviewCetakRakKosong()" class="bg-[#181B20] border border-[#2F343D] rounded-lg px-2 py-1 text-xs text-gray-100 focus:outline-none focus:border-orange-500">
+                        <option value="4">Rak 4</option>
+                        <option value="5">Rak 5</option>
+                        <option value="6">Rak 6</option>
+                        <option value="7">Rak 7</option>
+                        <option value="8">Rak 8</option>
+                        <option value="9">Rak 9</option>
+                        <option value="10">Rak 10</option>
+                        <option value="11">Rak 11</option>
+                        <option value="12">Rak 12</option>
+                        <option value="13">Rak 13</option>
+                        <option value="14">Rak 14</option>
+                        <option value="15" selected>Rak 15</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Info Ringkas -->
+            <div class="px-5 py-2 border-b border-[#2A2D32]/70 flex items-center justify-between text-xs text-gray-300 bg-[#121417]">
+                <span id="map-preview-summary">Menyiapkan data slot kosong...</span>
+                <span class="text-[11px] text-gray-400">Preview Tabel Rak Kosong</span>
+            </div>
+
+            <!-- Area Preview Grid -->
+            <div id="map-cetak-preview-body" class="bg-white text-black rounded-lg p-3 shadow-inner overflow-x-auto">
+                <!-- Diisi otomatis oleh updatePreviewCetakRakKosong() -->
+            </div>
+
+            <!-- Footer Modal -->
+            <div class="px-5 py-3.5 border-t border-[#2A2D32] bg-[#101215] flex items-center justify-end gap-2">
+                <button type="button" onclick="window.closeModalCetakRakKosong()" class="px-3.5 py-1.5 rounded-lg bg-[#1E2228] hover:bg-[#282D35] border border-[#2F343D] text-gray-300 text-xs font-semibold">
+                    Tutup
+                </button>
+                <button type="button" onclick="window.cetakRakKosongDariModal()" class="px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-black text-xs font-bold">
+                    Cetak Sekarang
+                </button>
+            </div>
+        </div>
     </div>
 </div>
