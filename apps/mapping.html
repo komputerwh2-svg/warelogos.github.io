@@ -165,9 +165,42 @@
                         </div>
                     </div>
 
-                    <div id="map-detail-body" class="space-y-1.5 text-[10px] text-gray-300 max-h-[65vh] overflow-y-auto">
+                    <div id="map-detail-body" class="miui-custom-scroll space-y-1.5 text-[10px] text-gray-300 max-h-[38vh] overflow-y-auto">
                         <div class="text-gray-400 text-[9px] bg-[#1B1D20] border border-white/10 rounded-lg p-2 leading-snug">
                             Klik kotak slot di kiri untuk melihat rincian barang, stok, dan expdate.
+                        </div>
+                    </div>
+
+                    <!-- Daftar Rak Terkait DO / Tujuan yang Dipilih -->
+                    <div id="map-do-group-box" class="hidden mt-2 pt-2 border-t border-white/10 space-y-1.5">
+                        <div class="flex items-center justify-between gap-1">
+                            <span id="map-do-group-label" class="text-[8px] font-bold uppercase tracking-wider text-orange-400 truncate">
+                                DO / Tujuan Sama
+                            </span>
+                            <label class="inline-flex items-center gap-1 text-[8px] text-gray-300 cursor-pointer shrink-0">
+                                <input type="checkbox" id="map-do-check-all" onchange="toggleSemuaRakDoMapping(this.checked)" class="accent-[#B8F230]">
+                                <span>Semua</span>
+                            </label>
+                        </div>
+
+                        <div id="map-do-rak-list" class="miui-custom-scroll space-y-1 max-h-36 overflow-y-auto pr-0.5 text-[9px]"></div>
+
+                        <button type="button" onclick="simpanRakKosongDariDO()"
+                            class="w-full py-1.5 px-2 rounded-lg bg-[#B8F230] hover:bg-[#A6DF24] text-black font-bold text-[9px] transition cursor-pointer">
+                            Simpan: Rak Kosong
+                        </button>
+                    </div>
+
+                    <!-- Riwayat Selesai Muat -->
+                    <div id="map-riwayat-muat-box" class="mt-2 pt-2 border-t border-white/10 space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[8px] font-bold uppercase tracking-wider text-gray-400">Riwayat Selesai Muat</span>
+                            <button type="button" onclick="hapusRiwayatMuatMapping()" class="text-[8px] text-gray-500 hover:text-rose-400 cursor-pointer">
+                                Hapus
+                            </button>
+                        </div>
+                        <div id="map-riwayat-muat-list" class="miui-custom-scroll space-y-1 max-h-32 overflow-y-auto pr-0.5 text-[9px] text-gray-300">
+                            <div class="text-[8px] text-gray-500 italic">Belum ada riwayat selesai muat.</div>
                         </div>
                     </div>
                 </aside>
