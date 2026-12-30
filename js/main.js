@@ -307,9 +307,8 @@ setInterval(fetchWeather, 15 * 60 * 1000);
 
 
 // =========================================================================
-// SUB-PAGE TENTANG APLIKASI & LOG UPDATE WARELOGOS
+// SUB-PAGE TENTANG APLIKASI & LOG UPDATE WARELOGOS (SUMBER GLOBAL TUNGGAL)
 // =========================================================================
-const TENTANG_APLIKASI_VERSI = 'v23.12.2026';
 const LOG_UPDATE_STORAGE_KEY = 'warelogos_log_update_v1';
 
 const DAFTAR_APLIKASI_WARELOGOS = [
@@ -347,23 +346,45 @@ const DAFTAR_APLIKASI_WARELOGOS = [
 
 const LOG_UPDATE_BAWAAN = [
     {
+        id: 'upd-2026-12-30-whnb2',
+        versi: 'v30.12.2026',
+        tanggal: '30/12/2026',
+        judul: 'Penambahan Fitur Panel Lipat WHNB-2 [Ceklist Muat]',
+        poin: [
+            'Menambahkan panel yang dapat dilipat untuk mode Paste Bosnet WHNB-2 dan WHNB-2 Manual dengan kondisi terlipat saat pertama kali dibuka.',
+            'Menambahkan pencarian fleksibel master_barang (termasuk pola singkat seperti M04, MR04, MRR04) dengan prioritas inisial/kelompok (MRR, CRR, MOR, PDR, dst.) dan mengecualikan item kelompok DIY serta kode berakhiran -TDS.',
+            'Menambahkan tombol reset (×) di kolom kode/nama barang WHNB-2 manual yang otomatis muncul saat diketik dan tersembunyi setelah reset atau simpan.',
+            'Menyempurnakan tata letak panel WHNB-2 manual menjadi dua baris dengan informasi DO/FDN, customer, dan tanggal di baris atas serta kode barang, qty, dan tombol Simpan WHNB-2 sejajar di baris bawah.'
+        ]
+    },
+    {
+        id: 'upd-2026-12-24-mapping-rak',
+        versi: 'v24.12.2026',
+        tanggal: '24/12/2026',
+        judul: 'Penambahan Apps Mapping Rak Gudang [Mapping Rak]',
+        poin: [
+            'Menambahkan fitur/aplikasi mapping rak untuk visualisasi dan pengecekan posisi rak gudang.'
+        ]
+    },
+    {
         id: 'upd-2026-12-23-log',
         versi: 'v23.12.2026',
         tanggal: '23/12/2026',
-        judul: 'Log Aktivitas, Tracker Waktu & Filter Periode',
+        judul: 'Penambahan Log Aktivitas, Tracker Waktu & Filter Periode [Tentang Aplikasi & Log Aktivitas]',
         poin: [
             'Menambahkan pencatatan log aktivitas otomatis per navigasi sub-page & menu (termasuk sub-page asinkron dan translate-x-full).',
             'Menambahkan tracker total waktu penggunaan, jumlah sesi, dan durasi sesi berjalan.',
             'Menambahkan filter periode waktu (Semua Waktu, Hari Ini, Minggu Ini, Bulan Ini, Tahun Ini) berdampingan dengan filter kategori.',
             'Menambahkan indikator jumlah log yang ditampilkan dan total log keseluruhan.',
-            'Menambahkan fitur ganti tema dan wallpaper.'
+            'Menambahkan fitur ganti tema dan wallpaper.',
+            'Menambahkan tentang aplikasi, daftar modul, dan log update terbaru.'
         ]
     },
     {
         id: 'upd-2026-05-13-jadilo',
         versi: 'v0.1.4 & v0.1.3',
         tanggal: '13/05/2026',
-        judul: 'Pembaruan Jadwal Driver (JADILO)',
+        judul: 'Pembaruan Jadwal Driver [JADILO]',
         poin: [
             'Menambahkan Smart Login Shield, chat interaktif dengan stempel waktu lokal, indikator baca/kehadiran, dukungan PWA offline, dan notifikasi sistem (v0.1.4).',
             'Menambahkan rendering aman asinkron, sinkronisasi keamanan dua lapis, dan perbaikan parameter tombol (v0.1.3).'
@@ -371,33 +392,46 @@ const LOG_UPDATE_BAWAAN = [
     },
     {
         id: 'upd-2026-wh-sync',
-        versi: 'Riwayat WH-2 / WH-3',
+        versi: 'v0.1.0 [2025-2026]',
         tanggal: '2025 - 2026',
-        judul: 'Pengembangan Operasional WH-2, WH-3 & Sinkronisasi Stok',
+        judul: 'Pengembangan Operasional WH-2, WH-3 & Sinkronisasi Stok [LOGISTIK WARELOGOS]',
         poin: [
-            'Penyempurnaan alur operasional WH-2 dan WH-3, penyesuaian rak/mutasi, ceklist, dan utilitas stok.',
+            'Pembuatan aplikasi logistik warehouse berbasis web untuk update dari aplikasi lama berbasis vba excel.',
+            'Penyempurnaan alur operasional WH-2 dan WH-3, penyesuaian rak/mutasi, ceklist, dan utilitas warehouse lainnya.',
             'Integrasi skrip sinkronisasi data stok dan pemantauan blok gudang.'
         ]
     }
 ];
 
-function ambilDaftarLogUpdate() {
-    try {
-        const raw = localStorage.getItem(LOG_UPDATE_STORAGE_KEY);
-        if (!raw) return [...LOG_UPDATE_BAWAAN];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) && parsed.length ? parsed : [...LOG_UPDATE_BAWAAN];
-    } catch (e) {
-        return [...LOG_UPDATE_BAWAAN];
-    }
+function getVersiGlobalWarelogos() {
+    const firstItem = Array.isArray(LOG_UPDATE_BAWAAN) && LOG_UPDATE_BAWAAN.length ? LOG_UPDATE_BAWAAN[0] : null;
+    return (firstItem && firstItem.versi) ? String(firstItem.versi).trim() : 'v30.12.2026';
 }
 
-function simpanDaftarLogUpdate(list) {
+const TENTANG_APLIKASI_VERSI = getVersiGlobalWarelogos();
+window.LOG_UPDATE_WARELOGOS = LOG_UPDATE_BAWAAN;
+window.VERSI_WARELOGOS_TERBARU = TENTANG_APLIKASI_VERSI;
+
+function ambilDaftarLogUpdate() {
+    // Sumber utama selalu dari LOG_UPDATE_BAWAAN agar perubahan cukup dilakukan dari kode
     try {
-        localStorage.setItem(LOG_UPDATE_STORAGE_KEY, JSON.stringify(list));
-    } catch (e) {
-        console.warn('Gagal menyimpan log update:', e);
-    }
+        localStorage.removeItem(LOG_UPDATE_STORAGE_KEY);
+    } catch (e) {}
+    return [...LOG_UPDATE_BAWAAN];
+}
+
+function sinkronkanVersiGlobalUI() {
+    const versiAktif = getVersiGlobalWarelogos();
+    window.VERSI_WARELOGOS_TERBARU = versiAktif;
+
+    const badgeHeader = document.getElementById('ta-badge-versi');
+    const badgeBanner = document.getElementById('ta-banner-versi');
+    if (badgeHeader) badgeHeader.textContent = versiAktif;
+    if (badgeBanner) badgeBanner.textContent = versiAktif;
+
+    document.querySelectorAll('[data-versi-aplikasi]').forEach((el) => {
+        el.textContent = versiAktif;
+    });
 }
 
 window.renderDaftarAplikasiWarelogos = function() {
@@ -423,6 +457,8 @@ window.renderDaftarAplikasiWarelogos = function() {
 };
 
 window.renderLogUpdateAplikasi = function() {
+    sinkronkanVersiGlobalUI();
+
     const container = document.getElementById('ta-list-log-update');
     const badgeJumlah = document.getElementById('ta-jumlah-update');
     const cariInput = document.getElementById('ta-cari-update');
@@ -475,57 +511,11 @@ window.renderLogUpdateAplikasi = function() {
     }).join('');
 };
 
-window.bukaFormTambahLogUpdate = function() {
-    const form = document.getElementById('ta-form-tambah-update');
-    const inputVersi = document.getElementById('ta-input-versi');
-    const inputTanggal = document.getElementById('ta-input-tanggal');
-    if (form) form.classList.remove('hidden');
-    if (inputVersi && !inputVersi.value) inputVersi.value = TENTANG_APLIKASI_VERSI;
-    if (inputTanggal && !inputTanggal.value) {
-        const d = new Date();
-        inputTanggal.value = d.toLocaleDateString('id-ID');
-    }
-};
-
-window.tutupFormTambahLogUpdate = function() {
-    const form = document.getElementById('ta-form-tambah-update');
-    if (form) form.classList.add('hidden');
-};
-
-window.simpanLogUpdateBaru = function() {
-    const versi = (document.getElementById('ta-input-versi')?.value || '').trim();
-    const tanggal = (document.getElementById('ta-input-tanggal')?.value || '').trim();
-    const judul = (document.getElementById('ta-input-judul')?.value || '').trim();
-    const mentahPoin = (document.getElementById('ta-input-poin')?.value || '').trim();
-
-    if (!judul && !mentahPoin) return;
-
-    const poin = mentahPoin
-        .split(/\r?\n|,/)
-        .map(s => s.trim())
-        .filter(Boolean);
-
-    const daftar = ambilDaftarLogUpdate();
-    daftar.unshift({
-        id: `upd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        versi: versi || TENTANG_APLIKASI_VERSI,
-        tanggal: tanggal || new Date().toLocaleDateString('id-ID'),
-        judul: judul || 'Catatan Pembaruan',
-        poin: poin.length ? poin : [judul]
-    });
-
-    simpanDaftarLogUpdate(daftar);
-    window.renderLogUpdateAplikasi();
-    window.tutupFormTambahLogUpdate();
-
-    if (document.getElementById('ta-input-judul')) document.getElementById('ta-input-judul').value = '';
-    if (document.getElementById('ta-input-poin')) document.getElementById('ta-input-poin').value = '';
-};
-
 window.bukaSubPageTentangAplikasi = function() {
     const subpage = document.getElementById('subpage-tentang-aplikasi');
     if (!subpage) return;
     subpage.classList.remove('hidden');
+    sinkronkanVersiGlobalUI();
     window.renderDaftarAplikasiWarelogos();
     window.renderLogUpdateAplikasi();
 };
@@ -535,6 +525,13 @@ window.tutupSubPageTentangAplikasi = function() {
     if (!subpage) return;
     subpage.classList.add('hidden');
 };
+
+// Sinkronkan versi saat halaman siap agar badge versi di luar sub-page juga ikut terbaru
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', sinkronkanVersiGlobalUI);
+} else {
+    sinkronkanVersiGlobalUI();
+}
 
 
 
