@@ -100,6 +100,7 @@
         if (!Array.isArray(penyiapanRows) || !penyiapanRows.length) return map;
 
         var qtyMap = Object.keys(masterBarangMap).length ? masterBarangMap : buildMasterQtyMap(null);
+        var selesaiMap = typeof readSelesaiMuatSlots === "function" ? readSelesaiMuatSlots() : {};
 
         penyiapanRows.forEach(function (row) {
             if (!row) return;
@@ -115,8 +116,11 @@
                 return;
             }
 
-            var locKey = extractLokasiFromPenyiapan(row);
+            var locKey = normalizeLokasi(extractLokasiFromPenyiapan(row));
             if (!locKey) return;
+
+            // Lewati slot yang sudah ditandai selesai muat / kosong
+            if (selesaiMap[locKey]) return;
 
             if (!map[locKey]) map[locKey] = [];
             map[locKey].push({
@@ -360,6 +364,7 @@
             }
         }
         var indentMap = buildIndentUtuhanMap(selectedDateISO);
+        var selesaiMap = typeof readSelesaiMuatSlots === "function" ? readSelesaiMuatSlots() : {};
 
         var locMap = {};
         var totalStok = 0;
@@ -524,6 +529,8 @@
 
                     btn.className = cls;
                     var tagArea = inTransit ? " [TRANSIT]" : (inNetral ? " [NETRAL]" : "");
+                    var selesaiInfoSlot = selesaiMap[key] || null;
+
                     if (isFilled) {
                         btn.title = pretty + tagArea + " • " + items.map(function (it) {
                             return (it.KODE || it.kode) + " (" + (it.QTY_STOK ?? it.STOK ?? it.stok ?? 0) + ")";
@@ -532,17 +539,19 @@
                         btn.title = pretty + tagArea + " • Penyiapan/Indent: " + indentItems.map(function (ind) {
                             return ind.kodeTrans + " - " + ind.namaCustomer + " (" + ind.kodeBrg + " x" + ind.outQty + ")";
                         }).join("; ");
+                    } else if (selesaiInfoSlot && selesaiInfoSlot.selesaiAt) {
+                        btn.title = pretty + tagArea + " • Kosong (Selesai muat: " + selesaiInfoSlot.selesaiAt + ")";
                     } else {
                         btn.title = pretty + tagArea + " • Kosong";
                     }
 
-                    (function (pCode, listItems, k, areaLabel, listIndent) {
+                    (function (pCode, listItems, k, areaLabel, listIndent, currentIndentMap, infoSelesai) {
                         btn.addEventListener("click", function () {
                             selectedSlotKey = k;
-                            updateDetailPanel(pCode, listItems, k, areaLabel, listIndent);
+                            updateDetailPanel(pCode, listItems, k, areaLabel, listIndent, currentIndentMap, infoSelesai);
                             window.renderMappingRakWH2();
                         });
-                    })(pretty, items, key, inTransit ? "TRANSIT" : (inNetral ? "NETRAL" : ""), indentItems);
+                    })(pretty, items, key, inTransit ? "TRANSIT" : (inNetral ? "NETRAL" : ""), indentItems, indentMap, selesaiInfoSlot);
 
                     slotsRow.appendChild(btn);
                 }
@@ -570,7 +579,7 @@
         if (elSummary) elSummary.textContent = (wmsRows || []).length + " baris WMS • " + totalSlots + " slot";
     };
 
-    function updateDetailPanel(pCode, listItems, k, areaLabel, listIndent) {
+    function updateDetailPanel(pCode, listItems, k, areaLabel, listIndent, indentMap, selesaiInfo) {
         var titleEl = document.getElementById("map-detail-title");
         var badgeEl = document.getElementById("map-detail-badge");
         var locEl = document.getElementById("map-detail-loc");
@@ -587,6 +596,7 @@
             if (locEl) locEl.textContent = "-";
             if (qtyEl) qtyEl.textContent = "0";
             bodyEl.innerHTML = '<div class="text-gray-400 text-[9px] bg-[#1B1D20] border border-white/10 rounded-lg p-2 leading-snug">Klik kotak slot di kiri untuk melihat rincian barang, stok, dan expdate.</div>';
+            renderDoGroupPanel(null, [], null);
             return;
         }
 
@@ -626,8 +636,12 @@
                     );
                 }).join("");
             } else {
-                bodyEl.innerHTML = '<div class="text-gray-300 text-[9px] bg-[#1B1D20] border border-white/10 rounded-lg p-2">Slot <b>' + pCode + '</b> kosong.</div>';
+                var infoSelesai = (selesaiInfo && selesaiInfo.selesaiAt)
+                    ? '<div class="text-[8px] text-[#B8F230] mt-0.5">Selesai muat: ' + selesaiInfo.selesaiAt + '</div>'
+                    : "";
+                bodyEl.innerHTML = '<div class="text-gray-300 text-[9px] bg-[#1B1D20] border border-white/10 rounded-lg p-2">Slot <b>' + pCode + '</b> kosong.' + infoSelesai + '</div>';
             }
+            renderDoGroupPanel(k, indents, indentMap);
             return;
         }
 
@@ -646,7 +660,236 @@
                 '</div>'
             );
         }).join("");
+
+        renderDoGroupPanel(k, indents, indentMap);
     }
+
+    var SELESAI_MUAT_SLOTS_KEY = "marimas_wms_selesai_muat_slots_v1";
+    var RIWAYAT_MUAT_KEY = "marimas_wms_riwayat_muat_v1";
+    var currentDoGroupRakKeys = [];
+
+    function readSelesaiMuatSlots() {
+        try {
+            var raw = localStorage.getItem(SELESAI_MUAT_SLOTS_KEY);
+            var parsed = raw ? JSON.parse(raw) : {};
+            return (parsed && typeof parsed === "object") ? parsed : {};
+        } catch (_err) {
+            return {};
+        }
+    }
+
+    function saveSelesaiMuatSlots(mapObj) {
+        try {
+            localStorage.setItem(SELESAI_MUAT_SLOTS_KEY, JSON.stringify(mapObj || {}));
+        } catch (_err) {}
+    }
+
+    function readRiwayatMuat() {
+        try {
+            var raw = localStorage.getItem(RIWAYAT_MUAT_KEY);
+            var parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_err) {
+            return [];
+        }
+    }
+
+    function saveRiwayatMuat(arr) {
+        try {
+            localStorage.setItem(RIWAYAT_MUAT_KEY, JSON.stringify(arr || []));
+        } catch (_err) {}
+    }
+
+    function formatJamSelesaiMuat() {
+        var now = new Date();
+        var jam = String(now.getHours()).padStart(2, "0");
+        var mnt = String(now.getMinutes()).padStart(2, "0");
+        var dtk = String(now.getSeconds()).padStart(2, "0");
+        var tgl = String(now.getDate()).padStart(2, "0");
+        var bln = String(now.getMonth() + 1).padStart(2, "0");
+        return jam + ":" + mnt + ":" + dtk + " (" + tgl + "/" + bln + ")";
+    }
+
+    function renderRiwayatMuatMapping() {
+        var listEl = document.getElementById("map-riwayat-muat-list");
+        if (!listEl) return;
+
+        var riwayat = readRiwayatMuat();
+        if (!riwayat.length) {
+            listEl.innerHTML = '<div class="text-[8px] text-gray-500 italic">Belum ada riwayat selesai muat.</div>';
+            return;
+        }
+
+        listEl.innerHTML = riwayat.map(function (item) {
+            return (
+                '<div class="bg-[#1B1D20] border border-white/10 rounded-lg p-1.5 space-y-0.5">' +
+                    '<div class="flex items-center justify-between gap-1 text-[8px]">' +
+                        '<span class="font-bold text-[#B8F230]">Selesai Muat</span>' +
+                        '<span class="font-mono text-gray-400">' + item.jam + '</span>' +
+                    '</div>' +
+                    '<div class="text-[8px] font-bold text-white truncate">' + item.referensi + '</div>' +
+                    '<div class="text-[8px] text-gray-300 break-words">Rak: ' + item.rakLabels.join(", ") + '</div>' +
+                '</div>'
+            );
+        }).join("");
+    }
+
+    window.renderRiwayatMuatMapping = renderRiwayatMuatMapping;
+
+    window.hapusRiwayatMuatMapping = function () {
+        saveRiwayatMuat([]);
+        renderRiwayatMuatMapping();
+        showMappingToast("Riwayat selesai muat dibersihkan.");
+    };
+
+    function renderDoGroupPanel(k, listIndent, indentMap) {
+        var boxEl = document.getElementById("map-do-group-box");
+        var labelEl = document.getElementById("map-do-group-label");
+        var listEl = document.getElementById("map-do-rak-list");
+        var checkAllEl = document.getElementById("map-do-check-all");
+        if (!boxEl || !listEl) return;
+
+        currentDoGroupRakKeys = [];
+        if (checkAllEl) checkAllEl.checked = false;
+
+        var indents = Array.isArray(listIndent) ? listIndent : [];
+        if (!k || !indents.length || !indentMap) {
+            boxEl.classList.add("hidden");
+            listEl.innerHTML = "";
+            return;
+        }
+
+        var acuan = indents[0];
+        var targetDO = String(acuan.kodeTrans || "").trim().toUpperCase();
+        var targetTujuan = String(acuan.namaCustomer || acuan.kotaShipping || "").trim().toUpperCase();
+
+        var cocok = [];
+        Object.keys(indentMap).forEach(function (locKey) {
+            var entries = indentMap[locKey] || [];
+            var sama = entries.some(function (ent) {
+                var doMatch = targetDO && targetDO !== "-" &&
+                    String(ent.kodeTrans || "").trim().toUpperCase() === targetDO;
+                var tujuanMatch = targetTujuan && targetTujuan !== "-" &&
+                    String(ent.namaCustomer || ent.kotaShipping || "").trim().toUpperCase() === targetTujuan;
+                return doMatch || tujuanMatch;
+            });
+            if (sama) {
+                var parts = locKey.split("-");
+                var pretty = parts.length === 3
+                    ? parts[0] + " " + parts[1] + " " + String(parts[2]).padStart(2, "0")
+                    : locKey;
+                cocok.push({
+                    key: locKey,
+                    pretty: pretty,
+                    entries: entries
+                });
+            }
+        });
+
+        if (!cocok.length) {
+            boxEl.classList.add("hidden");
+            listEl.innerHTML = "";
+            return;
+        }
+
+        currentDoGroupRakKeys = cocok.map(function (c) { return c.key; });
+        if (labelEl) {
+            var teksLabel = (targetDO && targetDO !== "-") ? targetDO : targetTujuan;
+            if (targetDO && targetDO !== "-" && targetTujuan && targetTujuan !== "-") {
+                teksLabel = targetDO + " • " + targetTujuan;
+            }
+            labelEl.textContent = teksLabel;
+        }
+
+        listEl.innerHTML = cocok.map(function (c) {
+            var checkedAttr = c.key === k ? " checked" : "";
+            var ringkasanBrg = c.entries.map(function (e) {
+                return e.kodeBrg + " (" + e.outQty + ")";
+            }).join(", ");
+
+            return (
+                '<label class="flex items-start gap-1.5 bg-[#1B1D20] border border-orange-400/30 rounded-lg p-1.5 cursor-pointer hover:border-orange-400">' +
+                    '<input type="checkbox" class="map-do-rak-cb mt-0.5 accent-[#B8F230]" value="' + c.key + '" data-pretty="' + c.pretty + '"' + checkedAttr + '>' +
+                    '<div class="min-w-0 flex-1">' +
+                        '<div class="flex items-center justify-between gap-1">' +
+                            '<span class="font-mono font-bold text-orange-300 text-[9px]">' + c.pretty + '</span>' +
+                            '<span class="text-[7px] px-1 rounded bg-orange-500/20 text-orange-300 font-bold">INDENT</span>' +
+                        '</div>' +
+                        '<div class="text-[8px] text-gray-300 truncate">' + ringkasanBrg + '</div>' +
+                    '</div>' +
+                '</label>'
+            );
+        }).join("");
+
+        boxEl.classList.remove("hidden");
+    }
+
+    window.toggleSemuaRakDoMapping = function (checked) {
+        document.querySelectorAll(".map-do-rak-cb").forEach(function (cb) {
+            cb.checked = !!checked;
+        });
+    };
+
+    window.simpanRakKosongDariDO = function () {
+        var checkedBoxes = Array.from(document.querySelectorAll(".map-do-rak-cb:checked"));
+        if (!checkedBoxes.length) {
+            showMappingToast("Centang minimal 1 rak yang sudah kosong / selesai muat.");
+            return;
+        }
+
+        var jamSelesai = formatJamSelesaiMuat();
+        var selesaiMap = readSelesaiMuatSlots();
+        var rakLabels = [];
+        var selectedKeysSet = {};
+
+        checkedBoxes.forEach(function (cb) {
+            var keyVal = cb.value;
+            var prettyVal = cb.getAttribute("data-pretty") || keyVal;
+            selesaiMap[keyVal] = {
+                selesaiAt: jamSelesai,
+                doRef: document.getElementById("map-do-group-label")?.textContent || "-"
+            };
+            rakLabels.push(prettyVal);
+            selectedKeysSet[keyVal] = true;
+        });
+
+        saveSelesaiMuatSlots(selesaiMap);
+
+        // Jika slot yang dikosongkan juga punya baris di wmsRows, bersihkan agar statusnya benar-benar kosong (putih)
+        if (Array.isArray(wmsRows) && wmsRows.length) {
+            wmsRows = wmsRows.filter(function (row) {
+                var rawLok = row && (row.LOKASI_PALET || row.KODE_LOKASI || row.kode_lokasi || row.lokasi);
+                var rowKey = normalizeLokasi(rawLok);
+                return !selectedKeysSet[rowKey];
+            });
+            window.wmsGlobalData = wmsRows;
+            saveRowsToStorage(wmsRows);
+        }
+
+        var refText = document.getElementById("map-do-group-label")?.textContent || "DO / Tujuan";
+        var riwayat = readRiwayatMuat();
+        riwayat.unshift({
+            jam: jamSelesai,
+            referensi: refText,
+            rakLabels: rakLabels
+        });
+        saveRiwayatMuat(riwayat.slice(0, 40));
+        renderRiwayatMuatMapping();
+
+        window.renderMappingRakWH2();
+
+        if (selectedSlotKey && selectedKeysSet[selectedSlotKey]) {
+            updateDetailPanel(
+                selectedSlotKey.split("-")[0] + " " + selectedSlotKey.split("-")[1] + " " + String(selectedSlotKey.split("-")[2]).padStart(2, "0"),
+                [],
+                selectedSlotKey,
+                "",
+                []
+            );
+        }
+
+        showMappingToast("Selesai muat " + jamSelesai + " • " + rakLabels.length + " rak kosong.");
+    };
 
     window.setDataWmsReportMapping = function (rows, persistToStorage) {
         wmsRows = Array.isArray(rows) ? rows : [];
@@ -773,6 +1016,9 @@
 
         window.renderMappingRakWH2();
         window.fetchWmsReportFromFirebase(false);
+        if (typeof window.renderRiwayatMuatMapping === "function") {
+            window.renderRiwayatMuatMapping();
+        }
     };
 
     window.bukaSubPageMappingRak = function (initialQuery) {
