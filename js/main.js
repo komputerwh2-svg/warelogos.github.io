@@ -384,7 +384,7 @@ const LOG_UPDATE_BAWAAN = [
         id: 'upd-2026-05-13-jadilo',
         versi: 'v0.1.4 & v0.1.3',
         tanggal: '13/05/2026',
-        judul: 'Pembaruan Jadwal Driver [JADILO]',
+        judul: 'Menghubungkan Aplikasi Jadwal Driver [JADILO] & Stok Opname Mobile [StoMo]',
         poin: [
             'Menambahkan Smart Login Shield, chat interaktif dengan stempel waktu lokal, indikator baca/kehadiran, dukungan PWA offline, dan notifikasi sistem (v0.1.4).',
             'Menambahkan rendering aman asinkron, sinkronisasi keamanan dua lapis, dan perbaikan parameter tombol (v0.1.3).'
