@@ -1700,6 +1700,412 @@ window.parseTextFDNToCache = function(fileContent, fileName) {
 
 
 // ==========================================
+// PANEL TOGGLE & INPUT MANUAL WHNB-2 (MASTER BARANG)
+// ==========================================
+let _selectedMasterBarangWHNB2 = null;
+
+const PRIORITAS_INISIAL_WHNB2 = [
+    'MRR', 'CRR', 'MOR', 'PDR', 'MTR', 'THR',
+    'MOB', 'MP', 'LTGR', 'MTGR', 'MJR'
+];
+
+const PREFIX_DIY_WHNB2 = ['MRL', 'MOL', 'MTL', 'ISEL', 'MEL'];
+
+function isItemKelompokDIYWHNB2(kode, nama = '') {
+    const k = String(kode || '').toUpperCase().trim();
+    const n = String(nama || '').toUpperCase().trim();
+    if (PREFIX_DIY_WHNB2.some(p => k.startsWith(p))) return true;
+    if (/(?:^|[-_\s])TDS$/i.test(k) || /(?:^|[-_\s])TDS$/i.test(n)) return true;
+    if (typeof hitungKelompokKodeBarang === 'function' && hitungKelompokKodeBarang(k) === 'DIY') {
+        return true;
+    }
+    return /\bDIY\b/.test(n);
+}
+
+function getRankInisialWHNB2(kode) {
+    const k = String(kode || '').toUpperCase().trim();
+    const idx = PRIORITAS_INISIAL_WHNB2.findIndex(p => k.startsWith(p));
+    return idx === -1 ? PRIORITAS_INISIAL_WHNB2.length : idx;
+}
+
+function cocokkanPolaKetikanWHNB2(targetStr, rawQuery) {
+    const target = String(targetStr || '').toUpperCase();
+    const q = String(rawQuery || '').toUpperCase().replace(/\s+/g, '');
+    if (!q) return { matched: true, score: 50, prefixMatch: false };
+
+    if (target.startsWith(q)) {
+        return { matched: true, score: 100, prefixMatch: true };
+    }
+    if (target.includes(q)) {
+        return { matched: true, score: 75, prefixMatch: false };
+    }
+
+    // Pencocokan berurutan karakter (misal: M04, MR04, MRR04 -> MRR4A04)
+    let pos = 0;
+    let firstIdx = -1;
+    for (let i = 0; i < q.length; i++) {
+        const foundIdx = target.indexOf(q[i], pos);
+        if (foundIdx === -1) {
+            return { matched: false, score: 0, prefixMatch: false };
+        }
+        if (firstIdx === -1) firstIdx = foundIdx;
+        pos = foundIdx + 1;
+    }
+
+    const isInitialSubsequence = firstIdx === 0;
+    return {
+        matched: true,
+        score: isInitialSubsequence ? 60 : 35,
+        prefixMatch: isInitialSubsequence
+    };
+}
+
+function syncTombolResetBarangWHNB2Manual() {
+    const inputEl = document.getElementById('input-manual-whnb2-barang');
+    const clearBtn = document.getElementById('btn-clear-manual-whnb2-barang');
+    if (!inputEl || !clearBtn) return;
+    clearBtn.classList.toggle('hidden', !inputEl.value.trim());
+}
+
+window.resetInputBarangWHNB2Manual = function() {
+    const inputEl = document.getElementById('input-manual-whnb2-barang');
+    const dropdownEl = document.getElementById('dropdown-master-barang-whnb2');
+    _selectedMasterBarangWHNB2 = null;
+
+    if (inputEl) {
+        inputEl.value = '';
+        inputEl.focus();
+    }
+    if (dropdownEl) {
+        dropdownEl.classList.add('hidden');
+    }
+    syncTombolResetBarangWHNB2Manual();
+};
+
+function getTanggalHariIniDDMMYYYY() {
+    const now = new Date();
+    const d = String(now.getDate()).padStart(2, '0');
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const y = now.getFullYear();
+    return `${d}/${m}/${y}`;
+}
+
+function getMasterBarangListWHNB2() {
+    const rawSources = [
+        window.master_barang,
+        window.masterBarang,
+        window.cacheMasterBarang,
+        window.dataMasterBarang
+    ];
+
+    let entries = [];
+    for (const src of rawSources) {
+        if (!src) continue;
+        if (Array.isArray(src)) {
+            entries = src;
+            break;
+        }
+        if (typeof src === 'object') {
+            entries = Object.entries(src).map(([k, v]) =>
+                (v && typeof v === 'object') ? Object.assign({ kodebarang: k }, v) : { kodebarang: k, namabarang: String(v || '') }
+            );
+            break;
+        }
+    }
+
+    return entries
+        .map((item) => {
+            if (!item) return null;
+            const kode = String(
+                item.kodebarang || item.kode || item.id || item.kd_brg || ''
+            ).trim().toUpperCase();
+            const nama = String(
+                item.namabarang || item.nama || item.nama_barang || item.deskripsi || item.ket || ''
+            ).trim();
+            if (!kode && !nama) return null;
+            return { kode, nama };
+        })
+        .filter(Boolean);
+}
+
+window.togglePanelWHNB2 = function(mode, forceState = null) {
+    const panelPaste = document.getElementById('panel-paste-whnb2');
+    const panelManual = document.getElementById('panel-manual-whnb2');
+    const btnPaste = document.getElementById('btn-toggle-paste-whnb2');
+    const btnManual = document.getElementById('btn-toggle-manual-whnb2');
+
+    if (!panelPaste || !panelManual) return;
+
+    if (mode === 'paste') {
+        const nextOpen = forceState !== null ? Boolean(forceState) : panelPaste.classList.contains('hidden');
+        panelPaste.classList.toggle('hidden', !nextOpen);
+        panelManual.classList.add('hidden');
+
+        if (btnPaste) {
+            btnPaste.classList.toggle('ring-2', nextOpen);
+            btnPaste.classList.toggle('ring-orange-300', nextOpen);
+        }
+        if (btnManual) {
+            btnManual.classList.remove('ring-2', 'ring-slate-400');
+        }
+
+        if (nextOpen) {
+            const metaTa = document.getElementById('ta-bosnet-meta');
+            if (metaTa) setTimeout(() => metaTa.focus(), 40);
+        }
+        return;
+    }
+
+    if (mode === 'manual') {
+        const nextOpen = forceState !== null ? Boolean(forceState) : panelManual.classList.contains('hidden');
+        panelManual.classList.toggle('hidden', !nextOpen);
+        panelPaste.classList.add('hidden');
+
+        if (btnManual) {
+            btnManual.classList.toggle('ring-2', nextOpen);
+            btnManual.classList.toggle('ring-slate-400', nextOpen);
+        }
+        if (btnPaste) {
+            btnPaste.classList.remove('ring-2', 'ring-orange-300');
+        }
+
+        if (nextOpen) {
+            const tglInput = document.getElementById('input-manual-whnb2-tgl');
+            if (tglInput && !tglInput.value.trim()) {
+                tglInput.value = getTanggalHariIniDDMMYYYY();
+            }
+
+            const custInput = document.getElementById('input-manual-whnb2-customer');
+            const keysDO = Object.keys(cacheCeklistDO || {});
+            if (custInput && !custInput.value.trim() && keysDO.length > 0) {
+                custInput.value = cacheCeklistDO[keysDO[0]]?.meta?.namacustomer || '';
+            }
+
+            const noDoInput = document.getElementById('input-manual-whnb2-nodo');
+            if (noDoInput && !noDoInput.value.trim() && keysDO.length > 0) {
+                noDoInput.value = cacheCeklistDO[keysDO[0]]?.meta?.nobukti || '';
+            }
+
+            // Jika master_barang belum termuat di memori lokal, coba ambil dari RTDB master_barang sekali
+            if (getMasterBarangListWHNB2().length === 0 && typeof firebase !== 'undefined' && firebase.database) {
+                firebase.database().ref('master_barang').once('value').then((snap) => {
+                    if (snap.exists()) {
+                        window.cacheMasterBarang = snap.val();
+                        filterDropdownMasterBarangWHNB2();
+                    }
+                }).catch(() => {});
+            }
+
+            filterDropdownMasterBarangWHNB2();
+            const brgInput = document.getElementById('input-manual-whnb2-barang');
+            if (brgInput) setTimeout(() => brgInput.focus(), 40);
+        }
+    }
+};
+
+window.filterDropdownMasterBarangWHNB2 = function() {
+    const inputEl = document.getElementById('input-manual-whnb2-barang');
+    const dropdownEl = document.getElementById('dropdown-master-barang-whnb2');
+    if (!inputEl || !dropdownEl) return;
+
+    const rawQuery = inputEl.value.trim();
+    const upperQuery = rawQuery.toUpperCase();
+    syncTombolResetBarangWHNB2Manual();
+
+    if (!_selectedMasterBarangWHNB2 || _selectedMasterBarangWHNB2.kode !== upperQuery) {
+        _selectedMasterBarangWHNB2 = null;
+    }
+
+    const masterList = getMasterBarangListWHNB2()
+        .filter(m => !isItemKelompokDIYWHNB2(m.kode, m.nama));
+
+    const scoredMatches = [];
+    for (const m of masterList) {
+        const matchKode = cocokkanPolaKetikanWHNB2(m.kode, rawQuery);
+        const matchNama = cocokkanPolaKetikanWHNB2(m.nama, rawQuery);
+        if (!matchKode.matched && !matchNama.matched) continue;
+
+        const bestMatch = matchKode.score >= matchNama.score ? matchKode : matchNama;
+        scoredMatches.push({
+            item: m,
+            score: bestMatch.score,
+            prefixMatch: bestMatch.prefixMatch,
+            groupRank: getRankInisialWHNB2(m.kode)
+        });
+    }
+
+    scoredMatches.sort((a, b) => {
+        if (rawQuery) {
+            if (a.prefixMatch !== b.prefixMatch) return a.prefixMatch ? -1 : 1;
+            if (b.score !== a.score) return b.score - a.score;
+        }
+        if (a.groupRank !== b.groupRank) return a.groupRank - b.groupRank;
+        return a.item.kode.localeCompare(b.item.kode, undefined, {
+            numeric: true,
+            sensitivity: 'base'
+        });
+    });
+
+    const matches = scoredMatches.map(s => s.item);
+
+    if (matches.length === 0) {
+        dropdownEl.innerHTML = `<div class="p-2 text-slate-400 italic">Tidak ada kecocokan barang non-DIY di master_barang.</div>`;
+        dropdownEl.classList.remove('hidden');
+        return;
+    }
+
+    const topMatches = matches.slice(0, 60);
+    dropdownEl.innerHTML = topMatches.map((m, idx) => `
+        <button type="button" data-idx="${idx}"
+            class="w-full text-left px-2.5 py-1.5 border-b border-slate-100 hover:bg-orange-50 flex flex-col gap-0.5 transition">
+            <span class="font-mono font-black text-slate-800 text-[10px]">${m.kode}</span>
+            ${m.nama ? `<span class="text-[9px] text-slate-500 truncate">${m.nama}</span>` : ''}
+        </button>
+    `).join('');
+
+    dropdownEl.querySelectorAll('button[data-idx]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const chosen = topMatches[Number(btn.getAttribute('data-idx'))];
+            if (!chosen) return;
+            _selectedMasterBarangWHNB2 = chosen;
+            inputEl.value = chosen.kode;
+            syncTombolResetBarangWHNB2Manual();
+            dropdownEl.classList.add('hidden');
+            const qtyEl = document.getElementById('input-manual-whnb2-qty');
+            if (qtyEl) qtyEl.focus();
+        });
+    });
+
+    dropdownEl.classList.remove('hidden');
+};
+
+// Tutup dropdown master_barang saat klik di luar
+window.addEventListener('click', function(e) {
+    const dropdownEl = document.getElementById('dropdown-master-barang-whnb2');
+    const inputEl = document.getElementById('input-manual-whnb2-barang');
+    if (dropdownEl && !dropdownEl.classList.contains('hidden')) {
+        if (!dropdownEl.contains(e.target) && e.target !== inputEl) {
+            dropdownEl.classList.add('hidden');
+        }
+    }
+});
+
+window.simpanItemWHNB2Manual = function() {
+    const brgInput = document.getElementById('input-manual-whnb2-barang');
+    const noDoInput = document.getElementById('input-manual-whnb2-nodo');
+    const qtyInput = document.getElementById('input-manual-whnb2-qty');
+    const custInput = document.getElementById('input-manual-whnb2-customer');
+    const tglInput = document.getElementById('input-manual-whnb2-tgl');
+
+    if (!brgInput || !qtyInput) return;
+
+    const kodeBarang = (_selectedMasterBarangWHNB2?.kode || brgInput.value || '').trim().toUpperCase();
+    const qtyKarton = Number(qtyInput.value || 0);
+
+    if (!kodeBarang) {
+        miuiAlert("Pilih atau ketik kode barang terlebih dahulu!");
+        brgInput.focus();
+        return;
+    }
+
+    if (!Number.isFinite(qtyKarton) || qtyKarton <= 0) {
+        miuiAlert("Qty (KRT) harus lebih dari 0!");
+        qtyInput.focus();
+        return;
+    }
+
+    let rawNoDo = (noDoInput ? noDoInput.value.trim().toUpperCase() : '');
+    let rawCust = (custInput ? custInput.value.trim().toUpperCase() : '');
+    let rawTgl = (tglInput ? tglInput.value.trim() : '') || getTanggalHariIniDDMMYYYY();
+
+    // Jika No DO kosong, cek apakah sudah ada DO aktif di cacheCeklistDO
+    const keysDO = Object.keys(cacheCeklistDO || {});
+    if (!rawNoDo) {
+        if (keysDO.length > 0) {
+            const firstDO = cacheCeklistDO[keysDO[0]];
+            rawNoDo = String(firstDO.meta.nobukti || 'DO-MANUAL-WHNB2').toUpperCase();
+            if (!rawCust) rawCust = String(firstDO.meta.namacustomer || 'TUJUAN MANUAL').toUpperCase();
+            if (!tglInput || !tglInput.value.trim()) rawTgl = String(firstDO.meta.tgl || rawTgl);
+        } else {
+            rawNoDo = 'DO-MANUAL-WHNB2';
+        }
+    }
+
+    if (!rawNoDo.startsWith('DO-') && !rawNoDo.startsWith('DN-')) {
+        rawNoDo = `DO-${rawNoDo}`;
+    }
+
+    if (!rawCust) {
+        const matchedExistingKey = keysDO.find(k =>
+            String(cacheCeklistDO[k]?.meta?.nobukti || '').toUpperCase() === rawNoDo
+        );
+        rawCust = matchedExistingKey
+            ? String(cacheCeklistDO[matchedExistingKey].meta.namacustomer || 'TUJUAN MANUAL').toUpperCase()
+            : 'TUJUAN MANUAL';
+    }
+
+    let tglFormatted = '';
+    const dateMatch = rawTgl.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (dateMatch) {
+        const dd = dateMatch[1].padStart(2, '0');
+        const mm = dateMatch[2].padStart(2, '0');
+        const yyyy = dateMatch[3];
+        rawTgl = `${dd}/${mm}/${yyyy}`;
+        tglFormatted = `${yyyy}_${mm}_${dd}`;
+    } else {
+        const now = new Date();
+        tglFormatted = `${now.getFullYear()}_${String(now.getMonth() + 1).padStart(2, '0')}_${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    const noBuktiDigits = rawNoDo.replace(/\D/g, '');
+    const last5NoBukti = noBuktiDigits.length >= 5 ? noBuktiDigits.slice(-5) : (noBuktiDigits || 'WHNB2');
+    const cleanCust = rawCust.replace(/\bMT\b/gi, '').replace(/[\/\-\_\.\s]+/g, '_').replace(/^_+|_+$/g, '');
+    const targetCacheKey = `${tglFormatted}_${cleanCust}_${last5NoBukti}`.toUpperCase();
+
+    if (!cacheCeklistDO[targetCacheKey]) {
+        cacheCeklistDO[targetCacheKey] = {
+            meta: {
+                nobukti: rawNoDo,
+                tgl: rawTgl,
+                namacustomer: rawCust
+            },
+            data: {},
+            total_muat: 0
+        };
+    }
+
+    if (!cacheCeklistDO[targetCacheKey].data[kodeBarang]) {
+        cacheCeklistDO[targetCacheKey].data[kodeBarang] = {
+            kodebarang: kodeBarang,
+            kodegudang: 'WHNB-2',
+            qty_b: 0,
+            sub_qty: { ball: 0, rtg: 0, pcs: 0 }
+        };
+    }
+
+    cacheCeklistDO[targetCacheKey].data[kodeBarang].qty_b += qtyKarton;
+
+    let totalMuatDO = 0;
+    Object.keys(cacheCeklistDO[targetCacheKey].data).forEach((kb) => {
+        totalMuatDO += Number(cacheCeklistDO[targetCacheKey].data[kb].qty_b || 0);
+    });
+    cacheCeklistDO[targetCacheKey].total_muat = totalMuatDO;
+
+    _selectedMasterBarangWHNB2 = null;
+    brgInput.value = '';
+    qtyInput.value = '';
+    syncTombolResetBarangWHNB2Manual();
+    const dropdownEl = document.getElementById('dropdown-master-barang-whnb2');
+    if (dropdownEl) dropdownEl.classList.add('hidden');
+
+    renderDaftarDOPreview();
+    renderTabelItemMuatOtomatis();
+    brgInput.focus();
+};
+
+
+// ==========================================
 // 1. Perbarui Fungsi Proses Data WHNB-2 (Dengan Tangkapan Sub Qty Ball/Rtg/Pcs)
 // ==========================================
 window.prosesDataWHNB2 = function() {
